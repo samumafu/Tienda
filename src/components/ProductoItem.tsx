@@ -29,7 +29,7 @@ export default function ProductoItem({
   return (
     <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
       {/* Header con precio destacado */}
-      <div className="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-4 border-b border-gray-200">
+      <div className="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-2 border-b border-gray-200">
         <div className="flex items-center justify-between">
           <div className="flex-1">
             <h3 className="text-xl font-bold text-gray-900 mb-1">{producto.nombre}</h3>

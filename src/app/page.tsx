@@ -38,7 +38,7 @@ export default function ProductosPage() {
   )
 
   return (
-    <div className="max-w-2xl mx-auto p-4">
+    <div className="max-w-2xl mx-auto p-1">
       <h1 className="text-2xl font-bold mb-4 text-center">Gestión de Productos</h1>
 
       <ProductoForm onSave={agregarOActualizar} productoEditando={editando} siguienteId={siguienteId} />
