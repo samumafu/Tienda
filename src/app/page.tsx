@@ -1,103 +1,110 @@
-import Image from "next/image";
+'use client'
+import { useState } from 'react'
+import { Producto } from '@/lib/types'
+import ProductoForm from '@/components/ProductoForm'
+import ProductoItem from '@/components/ProductoItem'
 
-export default function Home() {
+export default function ProductosPage() {
+  const [productos, setProductos] = useState<Producto[]>([])
+  const [editando, setEditando] = useState<Producto | null>(null)
+  const [busqueda, setBusqueda] = useState('')
+  const [siguienteId, setSiguienteId] = useState(1)
+
+  const agregarOActualizar = (producto: Producto) => {
+    setProductos(prev => {
+      const existe = prev.find(p => p.id === producto.id)
+      if (existe) {
+        return prev.map(p => p.id === producto.id ? producto : p)
+      }
+      setSiguienteId(prev => prev + 1)
+      return [...prev, producto]
+    })
+    setEditando(null)
+  }
+
+  const eliminarProducto = (id: string) => {
+    setProductos(prev => prev.filter(p => p.id !== id))
+  }
+
+  const editarProducto = (producto: Producto) => {
+    setEditando(producto)
+  }
+
+  // Filtrar productos basado en la búsqueda
+  const productosFiltrados = productos.filter(p =>
+    p.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
+    p.id.toLowerCase().includes(busqueda.toLowerCase()) ||
+    p.precio.toString().includes(busqueda)
+  )
+
   return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm/6 text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-[family-name:var(--font-geist-mono)] font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <div className="max-w-2xl mx-auto p-4">
+      <h1 className="text-2xl font-bold mb-4 text-center">Gestión de Productos</h1>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+      <ProductoForm onSave={agregarOActualizar} productoEditando={editando} siguienteId={siguienteId} />
+
+      {/* Barra de búsqueda */}
+      <div className="mt-6 mb-4">
+        <div className="relative">
+          <input
+            type="text"
+            className="w-full p-3 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            placeholder="Buscar por nombre, ID o precio..."
+            value={busqueda}
+            onChange={e => setBusqueda(e.target.value)}
+          />
+          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          {busqueda && (
+            <button
+              onClick={() => setBusqueda('')}
+              className="absolute inset-y-0 right-0 pr-3 flex items-center"
+            >
+              <svg className="h-5 w-5 text-gray-400 hover:text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          )}
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
+        
+        {/* Contador de resultados */}
+        {busqueda && (
+          <p className="text-sm text-gray-600 mt-2">
+            {productosFiltrados.length === 0 
+              ? 'No se encontraron productos' 
+              : `${productosFiltrados.length} producto${productosFiltrados.length !== 1 ? 's' : ''} encontrado${productosFiltrados.length !== 1 ? 's' : ''}`
+            }
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-4">
+        {productosFiltrados.map(p => (
+          <ProductoItem
+            key={p.id}
+            producto={p}
+            onDelete={eliminarProducto}
+            onEdit={editarProducto}
           />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+        ))}
+        
+        {productos.length === 0 && !busqueda && (
+          <div className="text-center py-8 text-gray-500">
+            <p>No hay productos agregados aún.</p>
+            <p className="text-sm">Agrega tu primer producto usando el formulario de arriba.</p>
+          </div>
+        )}
+        
+        {productos.length > 0 && productosFiltrados.length === 0 && busqueda && (
+          <div className="text-center py-8 text-gray-500">
+            <p>No se encontraron productos que coincidan con tu búsqueda.</p>
+            <p className="text-sm">Intenta con otros términos o borra la búsqueda para ver todos los productos.</p>
+          </div>
+        )}
+      </div>
     </div>
-  );
+  )
 }
