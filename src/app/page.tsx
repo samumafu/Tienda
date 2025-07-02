@@ -1,29 +1,96 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Producto } from '@/lib/types'
 import ProductoForm from '@/components/ProductoForm'
 import ProductoItem from '@/components/ProductoItem'
+import { 
+  obtenerProductos, 
+  obtenerSiguienteId, 
+  guardarProducto, 
+  eliminarProducto as eliminarProductoDB,
+  incrementarContadorId,
+  inicializarBaseDatos
+} from '@/lib/database'
 
 export default function ProductosPage() {
   const [productos, setProductos] = useState<Producto[]>([])
   const [editando, setEditando] = useState<Producto | null>(null)
   const [busqueda, setBusqueda] = useState('')
   const [siguienteId, setSiguienteId] = useState(1)
+  const [cargando, setCargando] = useState(true)
+  const [guardando, setGuardando] = useState(false)
 
-  const agregarOActualizar = (producto: Producto) => {
-    setProductos(prev => {
-      const existe = prev.find(p => p.id === producto.id)
-      if (existe) {
-        return prev.map(p => p.id === producto.id ? producto : p)
+  // Cargar datos iniciales
+  useEffect(() => {
+    const cargarDatos = async () => {
+      try {
+        await inicializarBaseDatos()
+        const productosDB = await obtenerProductos()
+        const siguienteIdDB = await obtenerSiguienteId()
+        
+        setProductos(productosDB)
+        setSiguienteId(siguienteIdDB)
+      } catch (error) {
+        console.error('Error al cargar datos:', error)
+      } finally {
+        setCargando(false)
       }
-      setSiguienteId(prev => prev + 1)
-      return [...prev, producto]
-    })
-    setEditando(null)
+    }
+
+    cargarDatos()
+  }, [])
+
+  const agregarOActualizar = async (producto: Producto) => {
+    setGuardando(true)
+    try {
+      const esNuevo = !productos.find(p => p.id === producto.id)
+      
+      if (esNuevo) {
+        // Si es nuevo, usar el siguiente ID disponible
+        producto.id = siguienteId.toString()
+        const nuevoId = await incrementarContadorId()
+        setSiguienteId(nuevoId)
+      }
+
+      const exito = await guardarProducto(producto)
+      
+      if (exito) {
+        setProductos(prev => {
+          const existe = prev.find(p => p.id === producto.id)
+          if (existe) {
+            return prev.map(p => p.id === producto.id ? producto : p)
+          }
+          return [...prev, producto]
+        })
+        setEditando(null)
+      } else {
+        alert('Error al guardar el producto. Inténtalo de nuevo.')
+      }
+    } catch (error) {
+      console.error('Error al guardar producto:', error)
+      alert('Error al guardar el producto. Inténtalo de nuevo.')
+    } finally {
+      setGuardando(false)
+    }
   }
 
-  const eliminarProducto = (id: string) => {
-    setProductos(prev => prev.filter(p => p.id !== id))
+  const eliminarProducto = async (id: string) => {
+    if (!window.confirm('¿Estás seguro de que quieres eliminar este producto?')) {
+      return
+    }
+
+    try {
+      const exito = await eliminarProductoDB(id)
+      
+      if (exito) {
+        setProductos(prev => prev.filter(p => p.id !== id))
+      } else {
+        alert('Error al eliminar el producto. Inténtalo de nuevo.')
+      }
+    } catch (error) {
+      console.error('Error al eliminar producto:', error)
+      alert('Error al eliminar el producto. Inténtalo de nuevo.')
+    }
   }
 
   const editarProducto = (producto: Producto) => {
@@ -34,14 +101,31 @@ export default function ProductosPage() {
   const productosFiltrados = productos.filter(p =>
     p.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
     p.id.toLowerCase().includes(busqueda.toLowerCase()) ||
-    p.precio.toString().includes(busqueda)
+    p.precio.toString().includes(busqueda) ||
+    (p.descripcion && p.descripcion.toLowerCase().includes(busqueda.toLowerCase()))
   )
 
+  if (cargando) {
+    return (
+      <div className="max-w-2xl mx-auto p-4">
+        <div className="flex items-center justify-center py-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+          <span className="ml-3 text-gray-600">Cargando productos...</span>
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="max-w-2xl mx-auto p-1">
+    <div className="max-w-2xl mx-auto p-4">
       <h1 className="text-2xl font-bold mb-4 text-center">Gestión de Productos</h1>
 
-      <ProductoForm onSave={agregarOActualizar} productoEditando={editando} siguienteId={siguienteId} />
+      <ProductoForm 
+        onSave={agregarOActualizar} 
+        productoEditando={editando} 
+        siguienteId={siguienteId}
+        guardando={guardando}
+      />
 
       {/* Barra de búsqueda */}
       <div className="mt-6 mb-4">
@@ -49,7 +133,7 @@ export default function ProductosPage() {
           <input
             type="text"
             className="w-full p-3 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            placeholder="Buscar por nombre, ID o precio..."
+            placeholder="Buscar por nombre, ID, precio o descripción..."
             value={busqueda}
             onChange={e => setBusqueda(e.target.value)}
           />
