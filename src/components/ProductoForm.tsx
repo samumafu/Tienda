@@ -14,7 +14,7 @@ export default function ProductoForm({
   guardando?: boolean
 }) {
   const [form, setForm] = useState<Omit<Producto, 'id'>>({
-    nombre: '', descripcion: '', precio: 0, stock: 0
+    nombre: '', descripcion: '', precio: 0, stock: 0, categoria: 'Otros'
   })
 
   useEffect(() => {
@@ -23,45 +23,51 @@ export default function ProductoForm({
         nombre: productoEditando.nombre,
         descripcion: productoEditando.descripcion,
         precio: productoEditando.precio,
-        stock: productoEditando.stock
+        stock: productoEditando.stock,
+        categoria: productoEditando.categoria || 'Otros'
       })
     }
   }, [productoEditando])
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setForm({ ...form, [e.target.name]: e.target.value })
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value } = e.target
+    if (name === 'precio' || name === 'stock') {
+      setForm({ ...form, [name]: Number(value) })
+    } else {
+      setForm({ ...form, [name]: value })
+    }
   }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (guardando) return // Evitar envíos múltiples
     
-    const producto: Producto = {
-      id: productoEditando?.id || siguienteId.toString(),
-      nombre: form.nombre,
-      descripcion: form.descripcion,
-      precio: Number(form.precio),
-      stock: Number(form.stock)
-    }
+      const producto: Producto = {
+        id: productoEditando?.id || siguienteId.toString(),
+        nombre: form.nombre,
+        descripcion: form.descripcion,
+        precio: Number(form.precio),
+        stock: Number(form.stock),
+        categoria: form.categoria
+      }
     onSave(producto)
     
     // Solo limpiar el formulario si no estamos editando
     if (!productoEditando) {
-      setForm({ nombre: '', descripcion: '', precio: 0, stock: 0 })
+      setForm({ nombre: '', descripcion: '', precio: 0, stock: 0, categoria: 'Otros' })
     }
   }
 
   const limpiarFormulario = () => {
-    setForm({ nombre: '', descripcion: '', precio: 0, stock: 0 })
+    setForm({ nombre: '', descripcion: '', precio: 0, stock: 0, categoria: 'Otros' })
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
-      {/* Header del formulario */}
-      <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4">
+    <div className="bg-white/80 backdrop-blur rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+      <div className="px-6 py-4 border-b border-gray-200">
         <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="bg-white/20 rounded-lg p-2">
+          <div className="flex items-center gap-2">
+            <div className="bg-blue-600/90 rounded-xl p-2">
               {productoEditando ? (
                 <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -73,19 +79,15 @@ export default function ProductoForm({
               )}
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">
-                {productoEditando ? 'Editar Producto' : 'Nuevo Producto'}
-              </h2>
-              <p className="text-blue-100 text-sm">
-                {productoEditando ? 'Modifica los datos del producto' : `ID: ${siguienteId} - Completa la información`}
-              </p>
+              <h2 className="text-lg font-semibold">{productoEditando ? 'Editar Producto' : 'Nuevo Producto'}</h2>
+              <p className="text-gray-500 text-sm">{productoEditando ? 'Modifica los datos del producto' : `ID: ${siguienteId}`}</p>
             </div>
           </div>
           {productoEditando && (
             <button
               onClick={limpiarFormulario}
               disabled={guardando}
-              className="bg-white/20 hover:bg-white/30 disabled:opacity-50 text-white rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-200"
+              className="bg-gray-100 hover:bg-gray-200 disabled:opacity-50 text-gray-800 rounded-xl px-3 py-2 text-sm font-medium transition-colors"
             >
               Cancelar
             </button>
@@ -109,7 +111,7 @@ export default function ProductoForm({
                 placeholder="Ej: Coca Cola 350ml"
                 required
                 disabled={guardando}
-                className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-200 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors disabled:bg-gray-100"
               />
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -119,12 +121,12 @@ export default function ProductoForm({
             </div>
           </div>
 
-          {/* Stock */}
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-gray-700">
-              Stock disponible *
-            </label>
-            <div className="relative">
+        {/* Stock */}
+        <div className="space-y-2">
+          <label className="block text-sm font-medium text-gray-700">
+            Stock disponible *
+          </label>
+          <div className="relative">
               <input
                 name="stock"
                 value={form.stock}
@@ -134,15 +136,42 @@ export default function ProductoForm({
                 placeholder="0"
                 required
                 disabled={guardando}
-                className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-200 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors disabled:bg-gray-100"
               />
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                </svg>
-              </div>
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+              </svg>
             </div>
           </div>
+        </div>
+        
+        {/* Categoría */}
+        <div className="space-y-2">
+          <label className="block text-sm font-medium text-gray-700">
+            Categoría
+          </label>
+          <div className="relative">
+            <select
+              name="categoria"
+              value={form.categoria}
+              onChange={handleChange}
+              disabled={guardando}
+              className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors disabled:bg-gray-100"
+            >
+              <option value="Dulces">Dulces</option>
+              <option value="Whisky">Whisky</option>
+              <option value="Cerveza">Cerveza</option>
+              <option value="Tequila">Tequila</option>
+              <option value="Otros">Otros</option>
+            </select>
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h7" />
+              </svg>
+            </div>
+          </div>
+        </div>
         </div>
 
         {/* Precio */}
@@ -161,7 +190,7 @@ export default function ProductoForm({
               placeholder="0.00"
               required
               disabled={guardando}
-              className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-200 disabled:bg-gray-100 disabled:cursor-not-allowed"
+              className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors disabled:bg-gray-100"
             />
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <span className="text-gray-400 font-medium">$</span>
@@ -181,7 +210,7 @@ export default function ProductoForm({
             placeholder="Describe las características del producto..."
             rows={3}
             disabled={guardando}
-            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-200 resize-none disabled:bg-gray-100 disabled:cursor-not-allowed"
+            className="w-full px-4 py-3 border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors resize-none disabled:bg-gray-100"
           />
         </div>
 
@@ -190,7 +219,7 @@ export default function ProductoForm({
           <button
             type="submit"
             disabled={guardando}
-            className="flex-1 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 disabled:from-gray-400 disabled:to-gray-500 disabled:cursor-not-allowed text-white font-medium py-3 px-6 rounded-lg transition-all duration-200 transform hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 shadow-lg disabled:transform-none"
+            className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-medium py-3 px-6 rounded-xl transition-all"
           >
             <div className="flex items-center justify-center space-x-2">
               {guardando ? (

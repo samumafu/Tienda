@@ -24,46 +24,45 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen bg-gradient-to-br from-gray-50 to-gray-100`}
-      >
-        {/* Header global */}
-        <header className="bg-white shadow-sm border-b border-gray-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between h-16">
-              <div className="flex items-center space-x-3">
-                <div className="bg-blue-600 rounded-lg p-2">
-                  <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <body className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen bg-gradient-to-br from-[#f7fafc] to-[#eef2f7]`}>
+        <header className="sticky top-0 z-30 bg-white/70 backdrop-blur border-b border-gray-200">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+            <div className="flex items-center justify-between h-14 sm:h-16">
+              <div className="flex items-center gap-2">
+                <div className="bg-blue-600/90 rounded-lg p-2 shadow-sm">
+                  <svg className="w-5 h-5 sm:w-6 sm:h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                   </svg>
                 </div>
-                <div>
-                  <h1 className="text-xl font-bold text-gray-900">Licorera El Estanco</h1>
-                </div>
+                <span className="text-base sm:text-lg font-semibold tracking-tight text-gray-900">Licorera El Estanco</span>
               </div>
-              
-              <nav className="flex items-center space-x-6">
-                <a 
-                  href="/productos" 
-                  className="text-gray-600 hover:text-blue-600 font-medium transition-colors duration-200"
-                >
-                  Productos
-                </a>
-                <a 
-                  href="/fiados" 
-                  className="text-gray-600 hover:text-blue-600 font-medium transition-colors duration-200"
-                >
-                  Fiados
-                </a>
-                
+
+              <nav className="hidden lg:flex items-center gap-2">
+                <a href="/productos" className="px-3 py-2 rounded-xl text-gray-700 hover:text-white hover:bg-blue-600 transition-colors">Productos</a>
+                <a href="/ventas" className="px-3 py-2 rounded-xl text-gray-700 hover:text-white hover:bg-blue-600 transition-colors">Ventas</a>
+                <a href="/fiados" className="px-3 py-2 rounded-xl text-gray-700 hover:text-white hover:bg-blue-600 transition-colors">Fiados</a>
+                <a href="/estadisticas" className="px-3 py-2 rounded-xl text-gray-700 hover:text-white hover:bg-blue-600 transition-colors">Estadísticas</a>
               </nav>
+
+              <details className="lg:hidden relative">
+                <summary className="list-none inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-100 text-gray-800">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
+                  </svg>
+                  <span>Menú</span>
+                </summary>
+                <div className="absolute right-0 mt-2 w-48 bg-white/90 backdrop-blur rounded-xl shadow border border-gray-200 py-2">
+                  <a href="/productos" className="block px-3 py-2 text-gray-700 hover:bg-gray-50">Productos</a>
+                  <a href="/ventas" className="block px-3 py-2 text-gray-700 hover:bg-gray-50">Ventas</a>
+                  <a href="/fiados" className="block px-3 py-2 text-gray-700 hover:bg-gray-50">Fiados</a>
+                  <a href="/estadisticas" className="block px-3 py-2 text-gray-700 hover:bg-gray-50">Estadísticas</a>
+                </div>
+              </details>
             </div>
           </div>
         </header>
-
-        {/* Contenido principal */}
         <main className="flex-1">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-10">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8">
             {children}
           </div>
         </main>
