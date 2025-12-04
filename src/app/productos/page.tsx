@@ -37,7 +37,7 @@ async function apiEliminarProducto(id: string): Promise<boolean> {
 async function apiObtenerFiadores(): Promise<Fiador[]> {
   const res = await fetch('/api/fiadores', { cache: 'no-store' })
   return res.json()
-}
+}//() Obtener el siguiente ID disponibles fake)
 
 async function apiCrearFiador(nombre: string): Promise<Fiador | null> {
   const res = await fetch('/api/fiadores', { method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), nombre }) })

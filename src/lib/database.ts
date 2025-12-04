@@ -18,7 +18,7 @@ export async function obtenerProductos(): Promise<Producto[]> {
   }
 }
 
-// Obtener el siguiente ID disponible
+// Obtener el siguiente ID disponibles
 export async function obtenerSiguienteId(): Promise<number> {
   try {
     const contador = await redis.get<number>(CONTADOR_ID_KEY)
