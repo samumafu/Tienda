@@ -14,6 +14,13 @@ type ResultadoProducto =
   | { ok: true; producto: Producto }
   | { ok: false; error: string; status: 400 | 404 | 409 }
 
+function esCodigoDeBarras(codigo: unknown): codigo is string {
+  return typeof codigo === 'string' && /^\d+$/.test(codigo)
+}
+
+const CODIGO_INVALIDO = 'El código de barras debe contener solo dígitos.'
+const CODIGO_DUPLICADO = 'El código de barras ya está asignado a otro producto.'
+
 function contadorNumerico(valor: string | null): number {
   const numero = Number(valor ?? 0)
   if (!Number.isSafeInteger(numero) || numero < 0) throw new Error('Contador de productos inválido')
@@ -108,8 +115,8 @@ export async function incrementarContadorId(): Promise<number> {
 
 export async function guardarProducto(datos: DatosProducto): Promise<ResultadoProducto> {
   const { id, stockAnterior, codigo, quitarCodigo, stock, nombre, descripcion, precio, categoria } = datos
-  if (codigo !== undefined && (typeof codigo !== 'string' || !/^\d+$/.test(codigo))) {
-    return { ok: false, error: 'El código de barras debe contener solo dígitos.', status: 400 }
+  if (codigo !== undefined && !esCodigoDeBarras(codigo)) {
+    return { ok: false, error: CODIGO_INVALIDO, status: 400 }
   }
   if (!Number.isSafeInteger(stock) || stock < 0) {
     return { ok: false, error: 'El stock debe ser un número entero mayor o igual a cero.', status: 400 }
@@ -127,7 +134,7 @@ export async function guardarProducto(datos: DatosProducto): Promise<ResultadoPr
     if (codigo !== undefined) {
       const productos = await tx.hgetall<Producto>(PRODUCTOS)
       if (productos.some(p => p.codigo === codigo && p.id !== actual?.id)) {
-        return { ok: false, error: 'El código de barras ya está asignado a otro producto.', status: 409 }
+        return { ok: false, error: CODIGO_DUPLICADO, status: 409 }
       }
     }
 
@@ -148,6 +155,26 @@ export async function guardarProducto(datos: DatosProducto): Promise<ResultadoPr
       codigo: codigo ?? (quitarCodigo ? undefined : actual?.codigo)
     }
     tx.hset(PRODUCTOS, idProducto, producto)
+    return { ok: true, producto }
+  })
+}
+
+export async function asignarCodigoProducto(id: string, codigo: unknown): Promise<ResultadoProducto> {
+  if (!esCodigoDeBarras(codigo)) return { ok: false, error: CODIGO_INVALIDO, status: 400 }
+
+  await inicializarBaseDatos()
+  return transaccionRedis<ResultadoProducto>(async tx => {
+    const productos = await tx.hgetall<Producto>(PRODUCTOS)
+    const actual = productos.find(p => p.id === id)
+    if (!actual) return { ok: false, error: 'El producto ya no existe.', status: 404 }
+    if (actual.codigo === codigo) return { ok: true, producto: actual }
+    if (actual.codigo) {
+      return { ok: false, error: 'El producto ya tiene un código de barras. Vuelve a abrirlo para verlo.', status: 409 }
+    }
+    if (productos.some(p => p.codigo === codigo)) return { ok: false, error: CODIGO_DUPLICADO, status: 409 }
+
+    const producto = { ...actual, codigo }
+    tx.hset(PRODUCTOS, id, producto)
     return { ok: true, producto }
   })
 }

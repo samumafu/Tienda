@@ -8,8 +8,8 @@ export async function apiObtenerProductos(): Promise<Producto[]> {
   return productos as Producto[]
 }
 
-export async function apiGuardarProducto(datos: DatosProducto): Promise<Producto> {
-  const res = await fetch('/api/productos', { method: 'POST', body: JSON.stringify(datos) }).catch(() => {
+async function guardarDatosProducto(ruta: string, method: 'POST' | 'PATCH', datos: DatosProducto | { codigo: string }): Promise<Producto> {
+  const res = await fetch(ruta, { method, body: JSON.stringify(datos) }).catch(() => {
     throw new Error('No se pudo conectar para guardar el producto.')
   })
   const data = await res.json().catch(() => null) as { ok: boolean; producto?: Producto; error?: string } | null
@@ -17,6 +17,14 @@ export async function apiGuardarProducto(datos: DatosProducto): Promise<Producto
     throw new Error(data?.error || 'No se pudo guardar el producto. Inténtalo de nuevo.')
   }
   return data.producto
+}
+
+export function apiGuardarProducto(datos: DatosProducto): Promise<Producto> {
+  return guardarDatosProducto('/api/productos', 'POST', datos)
+}
+
+export function apiAsignarCodigoProducto(id: string, codigo: string): Promise<Producto> {
+  return guardarDatosProducto(`/api/productos/${encodeURIComponent(id)}`, 'PATCH', { codigo })
 }
 
 export function apiVincularCodigo(producto: Producto, codigo: string): Promise<Producto> {

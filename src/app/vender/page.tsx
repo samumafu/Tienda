@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { v4 as uuid } from 'uuid'
 import CodigoDesconocido from '@/components/CodigoDesconocido'
@@ -225,10 +224,7 @@ export default function VenderPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 pb-[calc(11rem+env(safe-area-inset-bottom))] font-sans text-slate-900">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Vender</h1>
-        <Link href="/vender/vincular" className="inline-flex min-h-11 items-center rounded-xl px-3 font-semibold text-blue-800 hover:bg-blue-50">Vincular códigos</Link>
-      </div>
+      <h1 className="text-3xl font-semibold tracking-tight">Vender</h1>
 
       <div className="space-y-2">
         <input type="search" className={campoVenta} placeholder="Buscar por nombre o código" aria-label="Buscar por nombre o código"

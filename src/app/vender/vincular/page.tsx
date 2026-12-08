@@ -75,7 +75,7 @@ export default function VincularCodigosPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-4 font-sans text-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href="/vender" className="inline-flex min-h-11 items-center rounded-xl px-2 font-semibold text-blue-800 hover:bg-blue-50">‹ Volver a Vender</Link>
+        <Link href="/productos" className="inline-flex min-h-11 items-center rounded-xl px-2 font-semibold text-blue-800 hover:bg-blue-50">‹ Volver a Productos</Link>
         <Link href="/productos/importar" className="inline-flex min-h-11 items-center rounded-xl px-2 font-semibold text-blue-800 hover:bg-blue-50">Importar CSV</Link>
       </div>
       <h1 className="text-3xl font-semibold tracking-tight">Vincular códigos</h1>

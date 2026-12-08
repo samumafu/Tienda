@@ -69,13 +69,17 @@ export default function ProductosPage() {
     return () => clearInterval(interval)
   }, [cargarProductos])
 
+  function actualizarListaProductos(producto: Producto) {
+    setProductos(prev => prev.some(p => p.id === producto.id)
+      ? prev.map(p => p.id === producto.id ? producto : p)
+      : [...prev, producto])
+  }
+
   const agregarOActualizar = async (datos: DatosProducto): Promise<boolean> => {
     setGuardando(true)
     try {
       const producto = await apiGuardarProducto(datos)
-      setProductos(prev => prev.some(p => p.id === producto.id)
-        ? prev.map(p => p.id === producto.id ? producto : p)
-        : [...prev, producto])
+      actualizarListaProductos(producto)
       setEditando(null)
       return true
     } catch (error) {
@@ -225,6 +229,7 @@ export default function ProductosPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Productos</h1>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href="/vender/vincular" className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-3 font-medium text-slate-800">Vincular códigos</Link>
           <Link href="/productos/importar" className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-3 font-medium text-slate-800">Importar CSV</Link>
           <button
             onClick={() => setMostrarFormulario(v => !v)}
@@ -240,7 +245,9 @@ export default function ProductosPage() {
 
       {mostrarFormulario && (
         <ProductoForm 
+          key={editando ? `edicion:${editando.id}` : 'nuevo'}
           onSave={agregarOActualizar} 
+          onCodigoGuardado={actualizarListaProductos}
           productoEditando={editando} 
           guardando={guardando}
         />
