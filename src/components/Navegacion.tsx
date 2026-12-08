@@ -11,7 +11,6 @@ const accesos = [
 
 const otrosAccesos = [
   { href: '/ventas', nombre: 'Ventas' },
-  { href: '/fiadores', nombre: 'Fiadores' },
   { href: '/estadisticas', nombre: 'Estadísticas' },
   { href: '/productos/importar', nombre: 'Importar CSV' },
 ]
