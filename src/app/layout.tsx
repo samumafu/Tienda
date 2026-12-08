@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -38,6 +39,7 @@ export default function RootLayout({
               </div>
 
               <nav className="hidden lg:flex items-center gap-2">
+                <Link href="/vender" className="inline-flex min-h-11 items-center rounded-xl px-3 text-gray-700 hover:bg-blue-600 hover:text-white">Vender</Link>
                 <a href="/productos" className="px-3 py-2 rounded-xl text-gray-700 hover:text-white hover:bg-blue-600 transition-colors">Productos</a>
                 <a href="/ventas" className="px-3 py-2 rounded-xl text-gray-700 hover:text-white hover:bg-blue-600 transition-colors">Ventas</a>
                 <a href="/fiados" className="px-3 py-2 rounded-xl text-gray-700 hover:text-white hover:bg-blue-600 transition-colors">Fiados</a>
@@ -45,13 +47,14 @@ export default function RootLayout({
               </nav>
 
               <details className="lg:hidden relative">
-                <summary className="list-none inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-100 text-gray-800">
+                <summary className="list-none inline-flex min-h-11 items-center gap-2 px-3 py-2 rounded-lg bg-gray-100 text-gray-800">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
                   </svg>
                   <span>Menú</span>
                 </summary>
                 <div className="absolute right-0 mt-2 w-48 bg-white/90 backdrop-blur rounded-xl shadow border border-gray-200 py-2">
+                  <a href="/vender" className="flex min-h-11 items-center rounded-xl px-3 text-gray-700 hover:bg-gray-50">Vender</a>
                   <a href="/productos" className="block px-3 py-2 text-gray-700 hover:bg-gray-50">Productos</a>
                   <a href="/ventas" className="block px-3 py-2 text-gray-700 hover:bg-gray-50">Ventas</a>
                   <a href="/fiados" className="block px-3 py-2 text-gray-700 hover:bg-gray-50">Fiados</a>
