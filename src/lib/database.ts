@@ -1,4 +1,5 @@
 import { decodificar, redis, transaccionRedis, type TransaccionRedis } from './redis'
+import { planificarImportacion, resumirImportacion, validarFilaProducto, type PoliticaDuplicados, type ResultadoImportacion } from './productos-importacion'
 import type { DatosProducto, Fiado, Fiador, Producto, Venta } from './types'
 
 const PRODUCTOS = 'productos:v2'
@@ -148,6 +149,35 @@ export async function guardarProducto(datos: DatosProducto): Promise<ResultadoPr
     }
     tx.hset(PRODUCTOS, idProducto, producto)
     return { ok: true, producto }
+  })
+}
+
+export async function importarProductos(entradas: readonly unknown[], politica: PoliticaDuplicados): Promise<ResultadoImportacion> {
+  const filas = entradas.map((entrada, indice) => validarFilaProducto(entrada, indice + 1))
+  await inicializarBaseDatos()
+  return transaccionRedis(async tx => {
+    const catalogo = await tx.hgetall<Producto>(PRODUCTOS)
+    const plan = planificarImportacion(filas, catalogo, politica)
+    const resumen = resumirImportacion(plan)
+    let contador = resumen.creados ? contadorNumerico(await tx.get(CONTADOR)) : 0
+    if (!Number.isSafeInteger(contador + resumen.creados)) throw new Error('Contador de productos agotado')
+
+    for (const fila of plan) {
+      if (fila.accion === 'crear') {
+        const id = String(++contador)
+        tx.hset(PRODUCTOS, id, { ...fila.producto, id, descripcion: '' })
+      } else if (fila.accion === 'actualizar') {
+        const producto = { ...fila.existente, precio: fila.producto.precio }
+        tx.hset(PRODUCTOS, producto.id, producto)
+      }
+    }
+    // La lectura del contador y la reserva del rango se verifican junto a las escrituras.
+    if (resumen.creados) tx.set(CONTADOR, String(contador))
+    return {
+      ...resumen,
+      filasConError: plan.filter(fila => fila.accion === 'error')
+        .map(({ fila, errores }) => ({ fila, errores }))
+    }
   })
 }
 

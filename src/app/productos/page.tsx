@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useCallback, useEffect, useState, useRef } from 'react'
 import { CATEGORIAS, type Categoria, type DatosProducto, type Fiado, type Fiador, type ItemVenta, type Producto, type Venta } from '@/lib/types'
 import { fuzzyIncludes } from '@/lib/search'
@@ -221,9 +222,10 @@ export default function ProductosPage() {
 
   return (
     <div className="max-w-2xl mx-auto p-5 space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Productos</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/productos/importar" className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-3 font-medium text-slate-800">Importar CSV</Link>
           <button
             onClick={() => setMostrarFormulario(v => !v)}
             className="px-3 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 flex items-center gap-2"
