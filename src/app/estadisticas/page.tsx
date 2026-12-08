@@ -41,8 +41,7 @@ export default function EstadisticasPage() {
       const v = await vRes.json()
       setVentas(v)
       const pRes = await fetch('/api/productos', { cache: 'no-store' })
-      const p = await pRes.json()
-      setProductos(p)
+      if (pRes.ok) setProductos(await pRes.json())
     }
     cargar()
   }, [])

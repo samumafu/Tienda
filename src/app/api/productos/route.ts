@@ -3,8 +3,12 @@ import { obtenerProductos, guardarProducto } from '@/lib/database'
 import type { DatosProducto } from '@/lib/types'
 
 export async function GET() {
-  const productos = await obtenerProductos()
-  return NextResponse.json(productos)
+  try {
+    return NextResponse.json(await obtenerProductos())
+  } catch (error) {
+    console.error('Error al obtener productos:', error)
+    return NextResponse.json({ error: 'No se pudieron cargar los productos.' }, { status: 500 })
+  }
 }
 
 export async function POST(req: Request) {

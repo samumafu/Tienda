@@ -92,7 +92,8 @@ function ordenarProductos(productos: Producto[]): Producto[] {
 }
 
 export async function obtenerProductos(): Promise<Producto[]> {
-  return operar('obtener productos', [], async () => ordenarProductos(await leerHash<Producto>(PRODUCTOS)))
+  await inicializarBaseDatos()
+  return ordenarProductos(await leerHash<Producto>(PRODUCTOS))
 }
 
 export async function obtenerSiguienteId(): Promise<number> {

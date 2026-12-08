@@ -1,23 +1,11 @@
 'use client'
-import { useEffect, useState, useRef } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
 import { CATEGORIAS, type Categoria, type DatosProducto, type Fiado, type Fiador, type ItemVenta, type Producto, type Venta } from '@/lib/types'
 import { fuzzyIncludes } from '@/lib/search'
 import ProductoForm from '@/components/ProductoForm'
 import ProductoItem from '@/components/ProductoItem'
 import { exportarVentaPDF, exportarFiadoPDF } from '@/lib/pdf'
-async function apiObtenerProductos(): Promise<Producto[]> {
-  const res = await fetch('/api/productos', { cache: 'no-store' })
-  return res.json()
-}
-
-async function apiGuardarProducto(datos: DatosProducto): Promise<Producto> {
-  const res = await fetch('/api/productos', { method: 'POST', body: JSON.stringify(datos) })
-  const data = await res.json() as { ok: boolean; producto?: Producto; error?: string }
-  if (!res.ok || !data.ok || !data.producto) {
-    throw new Error(data.error || 'Error al guardar el producto. Inténtalo de nuevo.')
-  }
-  return data.producto
-}
+import { apiObtenerProductos, apiGuardarProducto } from '@/lib/productos-api'
 
 async function apiEliminarProducto(id: string): Promise<boolean> {
   const res = await fetch(`/api/productos/${id}`, { method: 'DELETE' })
@@ -47,6 +35,7 @@ export default function ProductosPage() {
   const [editando, setEditando] = useState<Producto | null>(null)
   const [busqueda, setBusqueda] = useState('')
   const [cargando, setCargando] = useState(true)
+  const [errorCarga, setErrorCarga] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [showCategorias, setShowCategorias] = useState(false)
   const [categoriasActivas, setCategoriasActivas] = useState<Categoria[]>([])
@@ -60,35 +49,24 @@ export default function ProductosPage() {
   const [fiadorSeleccionado, setFiadorSeleccionado] = useState<string>('')
   const [nuevoFiadorNombre, setNuevoFiadorNombre] = useState('')
 
-  useEffect(() => {
-    const cargarDatos = async () => {
-      try {
-        const productosDB = await apiObtenerProductos()
-        setProductos(productosDB)
-        const fiadoresDB = await apiObtenerFiadores()
-        setFiadores(fiadoresDB)
-
-        // Sin seeding automático
-      } catch (error) {
-        console.error('Error al cargar datos:', error)
-      } finally {
-        setCargando(false)
-      }
+  const cargarProductos = useCallback(async () => {
+    try {
+      setProductos(await apiObtenerProductos())
+      setErrorCarga(false)
+    } catch {
+      setErrorCarga(true)
+    } finally {
+      setCargando(false)
     }
-    cargarDatos()
   }, [])
 
   useEffect(() => {
-    const interval = setInterval(async () => {
-      try {
-        const productosDB = await apiObtenerProductos()
-        setProductos(productosDB)
-        const fiadoresDB = await apiObtenerFiadores()
-        setFiadores(fiadoresDB)
-      } catch {}
-    }, 5000)
+    void cargarProductos()
+    const cargarFiadores = () => { void apiObtenerFiadores().then(setFiadores).catch(console.error) }
+    cargarFiadores()
+    const interval = setInterval(() => { void cargarProductos(); cargarFiadores() }, 5000)
     return () => clearInterval(interval)
-  }, [])
+  }, [cargarProductos])
 
   const agregarOActualizar = async (datos: DatosProducto): Promise<boolean> => {
     setGuardando(true)
@@ -177,8 +155,7 @@ export default function ProductosPage() {
     if (ok) {
       exportarVentaPDF(venta)
       setSeleccionados([])
-      const p = await apiObtenerProductos()
-      setProductos(p)
+      await cargarProductos()
       alert('Venta registrada')
     } else {
       alert('Error al registrar la venta')
@@ -224,8 +201,7 @@ export default function ProductosPage() {
       setFiarAbonado(0)
       setFiadorSeleccionado('')
       setNuevoFiadorNombre('')
-      const p = await apiObtenerProductos()
-      setProductos(p)
+      await cargarProductos()
       alert('Fiado registrado')
     } else {
       alert('Error al registrar el fiado')
@@ -306,7 +282,7 @@ export default function ProductosPage() {
             ))}
           </div>
         )}
-        {busqueda && (
+        {busqueda && !errorCarga && (
           <p className="text-sm text-gray-600 mt-2">
             {productosFiltrados.length === 0 
               ? 'No se encontraron productos' 
@@ -356,6 +332,12 @@ export default function ProductosPage() {
       </section>
 
       <div className="space-y-4">
+        {errorCarga && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 p-3 text-amber-900">
+            <p>No se pudieron cargar los productos.</p>
+            <button type="button" className="min-h-11 rounded-lg bg-white px-3 font-semibold" onClick={cargarProductos}>Reintentar</button>
+          </div>
+        )}
         {productosFiltrados.map(p => (
           <ProductoItem
             key={p.id}
@@ -366,13 +348,13 @@ export default function ProductosPage() {
             onFiar={abrirFiar}
           />
         ))}
-        {productos.length === 0 && !busqueda && (
+        {!errorCarga && productos.length === 0 && !busqueda && (
           <div className="text-center py-8 text-gray-500">
             <p>No hay productos agregados aún.</p>
             <p className="text-sm">Agrega tu primer producto usando el formulario de arriba.</p>
           </div>
         )}
-        {productos.length > 0 && productosFiltrados.length === 0 && (busqueda || categoriasActivas.length > 0) && (
+        {!errorCarga && productos.length > 0 && productosFiltrados.length === 0 && (busqueda || categoriasActivas.length > 0) && (
           <div className="text-center py-8 text-gray-500">
             <p>No se encontraron productos que coincidan con tu búsqueda.</p>
             <p className="text-sm">Intenta con otros términos o filtros.</p>
