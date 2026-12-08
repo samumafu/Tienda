@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiGuardarProducto, apiVincularCodigo } from '@/lib/productos-api'
+import { entradaEntera } from '@/lib/entrada-entera'
 import { fuzzyIncludes } from '@/lib/search'
 import { CATEGORIAS, type Categoria, type Producto } from '@/lib/types'
 import { botonPrimario, botonSecundario, campoVenta, cop, DialogoVenta } from './VentaUI'
@@ -31,7 +32,7 @@ export default function CodigoDesconocido({ codigo, productos, onGuardar, onCerr
   const [nombre, setNombre] = useState('')
   const [categoria, setCategoria] = useState<Categoria>('Otros')
   const [precio, setPrecio] = useState('')
-  const [stock, setStock] = useState('0')
+  const [stock, setStock] = useState('')
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [microfono, setMicrofono] = useState(false)
@@ -204,14 +205,14 @@ export default function CodigoDesconocido({ codigo, productos, onGuardar, onCerr
               </fieldset>
               <div className="space-y-2">
                 <label htmlFor="alta-venta-precio" className="font-medium">Precio</label>
-                <input id="alta-venta-precio" className={campoVenta} inputMode="numeric" value={precio} required onChange={evento => setPrecio(evento.target.value.replace(/[^0-9]/g, ''))} />
+                <input id="alta-venta-precio" className={campoVenta} inputMode="numeric" value={precio} required onChange={evento => setPrecio(entradaEntera(evento.target.value) ?? precio)} />
                 <div className="grid grid-cols-3 gap-1.5">
                   {PRECIOS.map(valor => <button key={valor} type="button" className={botonSecundario} onClick={() => setPrecio(String(valor))}>{cop.format(valor)}</button>)}
                 </div>
               </div>
               <div className="space-y-2">
                 <label htmlFor="alta-venta-stock" className="font-medium">Existencias</label>
-                <input id="alta-venta-stock" className={campoVenta} inputMode="numeric" value={stock} onChange={evento => setStock(evento.target.value.replace(/[^0-9]/g, ''))} />
+                <input id="alta-venta-stock" className={campoVenta} inputMode="numeric" placeholder="0" value={stock} onChange={evento => setStock(entradaEntera(evento.target.value) ?? stock)} />
                 <div className="grid grid-cols-3 gap-1.5">
                   {[6, 12, 24].map(valor => <button key={valor} type="button" className={botonSecundario} onClick={() => setStock(anterior => String(Number(anterior) + valor))}>+{valor}</button>)}
                 </div>

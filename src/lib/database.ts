@@ -1,6 +1,6 @@
 import { decodificar, redis, transaccionRedis, type TransaccionRedis } from './redis'
 import { planificarImportacion, resumirImportacion, validarFilaProducto, type PoliticaDuplicados, type ResultadoImportacion } from './productos-importacion'
-import type { DatosProducto, Fiado, Fiador, Producto, Venta } from './types'
+import { PRESENTACIONES, type DatosProducto, type Fiado, type Fiador, type Producto, type Venta } from './types'
 
 const PRODUCTOS = 'productos:v2'
 const VENTAS = 'ventas:v2'
@@ -114,12 +114,15 @@ export async function incrementarContadorId(): Promise<number> {
 }
 
 export async function guardarProducto(datos: DatosProducto): Promise<ResultadoProducto> {
-  const { id, stockAnterior, codigo, quitarCodigo, stock, nombre, descripcion, precio, categoria } = datos
+  const { id, stockAnterior, codigo, quitarCodigo, stock, nombre, descripcion, precio, categoria, presentacion } = datos
   if (codigo !== undefined && !esCodigoDeBarras(codigo)) {
     return { ok: false, error: CODIGO_INVALIDO, status: 400 }
   }
   if (!Number.isSafeInteger(stock) || stock < 0) {
     return { ok: false, error: 'El stock debe ser un número entero mayor o igual a cero.', status: 400 }
+  }
+  if (presentacion != null && !PRESENTACIONES.includes(presentacion)) {
+    return { ok: false, error: 'Elige una presentación válida.', status: 400 }
   }
 
   await inicializarBaseDatos()
@@ -152,6 +155,7 @@ export async function guardarProducto(datos: DatosProducto): Promise<ResultadoPr
       precio,
       stock: actual && stock === stockAnterior ? actual.stock : stock,
       categoria,
+      presentacion: presentacion === undefined ? actual?.presentacion : presentacion ?? undefined,
       codigo: codigo ?? (quitarCodigo ? undefined : actual?.codigo)
     }
     tx.hset(PRODUCTOS, idProducto, producto)

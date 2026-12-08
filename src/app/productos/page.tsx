@@ -5,6 +5,7 @@ import { CATEGORIAS, type Categoria, type DatosProducto, type Fiado, type Fiador
 import { fuzzyIncludes } from '@/lib/search'
 import ProductoForm from '@/components/ProductoForm'
 import ProductoItem from '@/components/ProductoItem'
+import { AvisoVenta, useAvisoVenta } from '@/components/VentaUI'
 import { exportarVentaPDF, exportarFiadoPDF } from '@/lib/pdf'
 import { apiObtenerProductos, apiGuardarProducto } from '@/lib/productos-api'
 
@@ -33,15 +34,14 @@ async function apiRegistrarVenta(venta: Venta): Promise<boolean> {
 
 export default function ProductosPage() {
   const [productos, setProductos] = useState<Producto[]>([])
-  const [editando, setEditando] = useState<Producto | null>(null)
+  const [formulario, setFormulario] = useState<{ producto?: Producto } | null>(null)
+  const { aviso, avisar } = useAvisoVenta()
   const [busqueda, setBusqueda] = useState('')
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState(false)
-  const [guardando, setGuardando] = useState(false)
   const [showCategorias, setShowCategorias] = useState(false)
   const [categoriasActivas, setCategoriasActivas] = useState<Categoria[]>([])
   const inputRef = useRef<HTMLInputElement | null>(null)
-  const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const [seleccionados, setSeleccionados] = useState<ItemVenta[]>([])
   const [fiadores, setFiadores] = useState<Fiador[]>([])
   const [fiarProducto, setFiarProducto] = useState<Producto | null>(null)
@@ -75,20 +75,11 @@ export default function ProductosPage() {
       : [...prev, producto])
   }
 
-  const agregarOActualizar = async (datos: DatosProducto): Promise<boolean> => {
-    setGuardando(true)
-    try {
-      const producto = await apiGuardarProducto(datos)
-      actualizarListaProductos(producto)
-      setEditando(null)
-      return true
-    } catch (error) {
-      console.error('Error al guardar producto:', error)
-      alert(error instanceof Error ? error.message : 'Error al guardar el producto. Inténtalo de nuevo.')
-      return false
-    } finally {
-      setGuardando(false)
-    }
+  const agregarOActualizar = async (datos: DatosProducto): Promise<void> => {
+    const producto = await apiGuardarProducto(datos)
+    actualizarListaProductos(producto)
+    setFormulario(null)
+    avisar(datos.id ? 'Producto actualizado.' : 'Producto agregado.')
   }
 
   const eliminarProducto = async (id: string) => {
@@ -107,8 +98,7 @@ export default function ProductosPage() {
   }
 
   const editarProducto = (producto: Producto) => {
-    setEditando(producto)
-    setMostrarFormulario(true)
+    setFormulario({ producto })
   }
 
   const toggleCategoria = (cat: Categoria) => {
@@ -232,24 +222,24 @@ export default function ProductosPage() {
           <Link href="/vender/vincular" className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-3 font-medium text-slate-800">Vincular códigos</Link>
           <Link href="/productos/importar" className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-3 font-medium text-slate-800">Importar CSV</Link>
           <button
-            onClick={() => setMostrarFormulario(v => !v)}
-            className="px-3 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 flex items-center gap-2"
+            onClick={() => setFormulario({})}
+            className="min-h-11 px-3 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 flex items-center gap-2"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
             </svg>
-            <span>{mostrarFormulario ? 'Ocultar formulario' : 'Agregar producto'}</span>
+            <span>Agregar producto</span>
           </button>
         </div>
       </div>
 
-      {mostrarFormulario && (
-        <ProductoForm 
-          key={editando ? `edicion:${editando.id}` : 'nuevo'}
-          onSave={agregarOActualizar} 
+      <AvisoVenta aviso={aviso} className="pointer-events-none fixed inset-x-3 top-16 z-50 mx-auto max-w-md" />
+      {formulario && (
+        <ProductoForm
+          onSave={agregarOActualizar}
           onCodigoGuardado={actualizarListaProductos}
-          productoEditando={editando} 
-          guardando={guardando}
+          onCerrar={() => setFormulario(null)}
+          productoEditando={formulario.producto}
         />
       )}
 

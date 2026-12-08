@@ -5,6 +5,13 @@ export const CATEGORIAS = [
 
 export type Categoria = (typeof CATEGORIAS)[number]
 
+export const PRESENTACIONES = [
+  'Paca', 'Caña', 'Media', 'Botella', 'Litro', 'Garrafa',
+  'Lata', 'Six-pack', 'Caja', 'Paquete', 'Unidad', 'Otra'
+] as const
+
+export type Presentacion = (typeof PRESENTACIONES)[number]
+
 export type Producto = {
   id: string
   nombre: string
@@ -13,10 +20,12 @@ export type Producto = {
   stock: number
   categoria?: Categoria
   codigo?: string
+  presentacion?: Presentacion
 }
 
-export type DatosProducto = Omit<Producto, 'id'> & {
+export type DatosProducto = Omit<Producto, 'id' | 'presentacion'> & {
   id?: string
+  presentacion?: Presentacion | null
   stockAnterior?: number
   quitarCodigo?: boolean
 }
