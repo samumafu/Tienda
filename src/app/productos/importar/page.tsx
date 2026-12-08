@@ -147,7 +147,6 @@ export default function ImportarProductosPage() {
         <Link href="/productos" className="inline-flex min-h-11 items-center px-2 font-semibold text-blue-800">‹ Productos</Link>
         <a href="/productos/importar/plantilla" download="ejemplo-productos.csv" className={`${botonSecundario} inline-flex items-center`}>Descargar plantilla CSV</a>
       </div>
-      <h1 className="titulo-pagina">Importar productos</h1>
 
       {resultado ? (
         <section aria-labelledby="titulo-resultado" className="superficie space-y-4 p-4">

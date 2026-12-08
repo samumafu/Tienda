@@ -64,20 +64,17 @@ export default function EstadisticasPage() {
 
   return (
     <div className="pagina-app">
-      <div className="grid gap-3 sm:flex sm:items-center sm:justify-between">
-        <h1 className="titulo-pagina">Estadísticas</h1>
-        <div className="grid grid-cols-3 gap-2">
-          {(['diario','semanal','mensual'] as Rango[]).map(op => (
-            <button
-              key={op}
-              onClick={() => setRango(op)}
-              aria-pressed={rango === op}
-              className={`${rango === op ? botonPrimario : botonSecundario} px-2 text-sm sm:px-4`}
-            >
-              {op.charAt(0).toUpperCase() + op.slice(1)}
-            </button>
-          ))}
-        </div>
+      <div className="grid grid-cols-3 gap-2 sm:w-fit">
+        {(['diario','semanal','mensual'] as Rango[]).map(op => (
+          <button
+            key={op}
+            onClick={() => setRango(op)}
+            aria-pressed={rango === op}
+            className={`${rango === op ? botonPrimario : botonSecundario} px-2 text-sm sm:px-4`}
+          >
+            {op.charAt(0).toUpperCase() + op.slice(1)}
+          </button>
+        ))}
       </div>
 
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-3">

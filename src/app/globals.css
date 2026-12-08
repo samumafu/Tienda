@@ -32,10 +32,6 @@ body:has(dialog[open]) {
     @apply mx-auto w-full max-w-3xl space-y-4 sm:space-y-5;
   }
 
-  .titulo-pagina {
-    @apply text-2xl font-semibold tracking-tight sm:text-3xl;
-  }
-
   .superficie {
     @apply rounded-xl border border-slate-200 bg-white;
   }

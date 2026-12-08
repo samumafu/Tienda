@@ -2,10 +2,11 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
+import BuscarProducto from '@/components/BuscarProducto'
 import ProductoForm from '@/components/ProductoForm'
 import ProductoItem from '@/components/ProductoItem'
 import Scanner from '@/components/Scanner'
-import { AvisoVenta, botonPrimario, botonSecundario, campoVenta, useAvisoVenta } from '@/components/VentaUI'
+import { AvisoVenta, botonPrimario, botonSecundario, useAvisoVenta } from '@/components/VentaUI'
 import { apiGuardarProducto, apiObtenerProductos } from '@/lib/productos-api'
 import { fuzzyIncludes } from '@/lib/search'
 import { CATEGORIAS, type Categoria, type DatosProducto, type Producto } from '@/lib/types'
@@ -88,37 +89,24 @@ export default function ProductosPage() {
 
   return (
     <div className="pagina-app">
-      <header className="space-y-3">
-        <h1 className="titulo-pagina">Productos</h1>
-        <div className="grid grid-cols-[1.1fr_.85fr_1.15fr] gap-1.5 sm:grid-cols-3 sm:gap-2">
-          <Link href="/vender/vincular" className={`${botonSecundario} flex items-center justify-center px-1 text-center text-xs leading-tight sm:text-sm`}>
-            Vincular códigos
-          </Link>
-          <button type="button" className={`${botonSecundario} px-1 text-xs leading-tight sm:text-sm`} aria-expanded={mostrarCategorias}
-            onClick={() => setMostrarCategorias(valor => !valor)}>
-            Categorías{categoriasActivas.length > 0 && ` (${categoriasActivas.length})`}
-          </button>
-          <button type="button" onClick={() => setFormulario({})} className={`${botonPrimario} px-1 text-xs leading-tight sm:text-sm`}>
-            Agregar producto
-          </button>
-        </div>
-      </header>
+      <div className="grid grid-cols-[1.1fr_.85fr_1.15fr] gap-1.5 sm:grid-cols-3 sm:gap-2">
+        <Link href="/vender/vincular" className={`${botonSecundario} flex items-center justify-center px-1 text-center text-xs leading-tight sm:text-sm`}>
+          Vincular códigos
+        </Link>
+        <button type="button" className={`${botonSecundario} px-1 text-xs leading-tight sm:text-sm`} aria-expanded={mostrarCategorias}
+          onClick={() => setMostrarCategorias(valor => !valor)}>
+          Categorías{categoriasActivas.length > 0 && ` (${categoriasActivas.length})`}
+        </button>
+        <button type="button" onClick={() => setFormulario({})} className={`${botonPrimario} px-1 text-xs leading-tight sm:text-sm`}>
+          Agregar producto
+        </button>
+      </div>
 
       <AvisoVenta aviso={aviso} className="pointer-events-none fixed inset-x-3 top-16 z-50 mx-auto max-w-md" />
 
       <div className="space-y-2">
-        <div className="relative">
-          <input type="search" aria-label="Buscar producto o código de barras"
-            className={`${campoVenta} pr-12`} placeholder="Buscar por nombre o código"
-            value={busqueda.texto} onChange={evento => setBusqueda({ texto: evento.target.value, exacta: false })} />
-          <button type="button" aria-label="Escanear código para buscar" title="Escanear código para buscar" disabled={cargando || errorCarga}
-            className="absolute inset-y-0 right-0 grid min-h-11 w-11 place-items-center rounded-xl text-slate-600 hover:bg-blue-50 hover:text-blue-800 disabled:opacity-40"
-            onClick={() => setEscanear(true)}>
-            <svg className="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-              <path d="M3 8V5h4m10 0h4v3m0 8v3h-4M7 19H3v-3m4-7v6m3-6v6m4-6v6m3-6v6" />
-            </svg>
-          </button>
-        </div>
+        <BuscarProducto texto={busqueda.texto} onChange={texto => setBusqueda({ texto, exacta: false })}
+          onEscanear={() => setEscanear(true)} escaneoDeshabilitado={cargando || errorCarga} />
         {mostrarCategorias && (
           <div className="flex gap-1.5 overflow-x-auto px-0.5 py-1" aria-label="Filtros por categoría" role="group">
             {CATEGORIAS.map(categoria => (

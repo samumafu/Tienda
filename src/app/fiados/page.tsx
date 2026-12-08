@@ -195,7 +195,6 @@ export default function FiadosPage() {
 
   return (
     <div className="pagina-app">
-      <h1 className="titulo-pagina">Fiados</h1>
       <section className="superficie space-y-2 p-3">
         <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[1fr_auto_auto]">
           <input type="search" className={`${campoVenta} col-span-2 sm:col-span-1`} placeholder="Buscar por cliente" aria-label="Buscar por cliente"

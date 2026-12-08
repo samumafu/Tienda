@@ -2,17 +2,18 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { v4 as uuid } from 'uuid'
+import BuscarProducto from '@/components/BuscarProducto'
 import CodigoDesconocido from '@/components/CodigoDesconocido'
 import FiadorVenta from '@/components/FiadorVenta'
 import Scanner, { activarSonidoEscaner, type ModoScanner } from '@/components/Scanner'
-import { AvisoVenta, botonPrimario, botonSecundario, campoVenta, cop, DialogoVenta, EstadoCatalogo, useAvisoVenta, useCatalogoVenta } from '@/components/VentaUI'
+import { AvisoVenta, botonPrimario, botonSecundario, cop, DialogoVenta, EstadoCatalogo, useAvisoVenta, useCatalogoVenta } from '@/components/VentaUI'
 import { exportarFiadoPDF, exportarVentaPDF } from '@/lib/pdf'
 import { entradaEntera } from '@/lib/entrada-entera'
+import { leerReciboAutomatico } from '@/lib/recibos'
 import { fuzzyIncludes } from '@/lib/search'
 import type { Fiado, Fiador, ItemVenta, Producto, Venta } from '@/lib/types'
 
 const CARRITO_LOCAL = 'tienda:carrito-venta'
-const RECIBO_AUTOMATICO = 'tienda:recibo-automatico'
 
 function leerCarrito(): ItemVenta[] {
   try {
@@ -80,14 +81,13 @@ export default function VenderPage() {
   const { aviso, avisar, cerrarAviso } = useAvisoVenta()
   const [carrito, setCarrito] = useState<ItemVenta[]>([])
   const [carritoCargado, setCarritoCargado] = useState(false)
-  const [busqueda, setBusqueda] = useState('')
-  const [modo, setModo] = useState<ModoScanner | null>(null)
+  const [busqueda, setBusqueda] = useState({ texto: '', exacta: false })
+  const [modo, setModo] = useState<ModoScanner | 'buscar' | null>(null)
   const [consultandoCodigo, setConsultandoCodigo] = useState(false)
   const [codigoNuevo, setCodigoNuevo] = useState<string | null>(null)
   const [fiar, setFiar] = useState(false)
   const [advertencia, setAdvertencia] = useState<Advertencia | null>(null)
   const [ocupado, setOcupado] = useState(false)
-  const [reciboAutomatico, setReciboAutomatico] = useState(false)
   const operando = useRef(false)
   const intento = useRef<Intento | null>(null)
   const historial = useRef(new Map<string, number>())
@@ -95,7 +95,6 @@ export default function VenderPage() {
   useEffect(() => {
     setCarrito(leerCarrito())
     setCarritoCargado(true)
-    try { setReciboAutomatico(localStorage.getItem(RECIBO_AUTOMATICO) === 'true') } catch {}
   }, [])
 
   useEffect(() => {
@@ -106,9 +105,9 @@ export default function VenderPage() {
   const total = carrito.reduce((suma, item) => suma + item.cantidad * item.precioUnitario, 0)
   const unidades = carrito.reduce((suma, item) => suma + item.cantidad, 0)
   const catalogo = new Map(productos.map(p => [p.id, p]))
-  const consulta = busqueda.trim()
+  const consulta = busqueda.texto.trim()
   const resultados = consulta ? productos.filter(p =>
-    fuzzyIncludes(consulta, p.nombre) || (p.codigo && fuzzyIncludes(consulta, p.codigo))
+    busqueda.exacta ? p.codigo === consulta : fuzzyIncludes(consulta, p.nombre) || (p.codigo && fuzzyIncludes(consulta, p.codigo))
   ).sort((a, b) => Number(b.codigo === consulta) - Number(a.codigo === consulta)) : []
 
   function agregar(producto: Producto) {
@@ -124,12 +123,7 @@ export default function VenderPage() {
     setCarrito(lista => lista.map(item => item.idProducto === id ? { ...item, cantidad } : item))
   }
 
-  function cambiarReciboAutomatico(activado: boolean) {
-    setReciboAutomatico(activado)
-    try { localStorage.setItem(RECIBO_AUTOMATICO, String(activado)) } catch {}
-  }
-
-  function abrirScanner(tipo: ModoScanner) {
+  function abrirScanner(tipo: ModoScanner | 'buscar') {
     activarSonidoEscaner()
     setModo(tipo)
   }
@@ -161,6 +155,7 @@ export default function VenderPage() {
 
   async function registrar(fiador: Fiador | null, confirmado = false) {
     if (operando.current || carrito.length === 0) return
+    const reciboAutomatico = leerReciboAutomatico()
     operando.current = true
     setOcupado(true)
     try {
@@ -225,22 +220,9 @@ export default function VenderPage() {
 
   return (
     <div className="pagina-app pb-28">
-      <header className="flex items-center justify-between gap-2">
-        <h1 className="titulo-pagina">Vender</h1>
-        <details className="relative">
-          <summary className={`${botonSecundario} flex cursor-pointer list-none items-center text-sm`}>Recibos</summary>
-          <label className="superficie absolute right-0 z-20 mt-1 flex min-h-11 w-64 max-w-[calc(100vw-1.5rem)] cursor-pointer items-center gap-2 p-3 text-sm font-medium shadow-md">
-            <input type="checkbox" role="switch" className="peer sr-only" checked={reciboAutomatico} disabled={ocupado}
-              onChange={evento => cambiarReciboAutomatico(evento.target.checked)} />
-            <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-slate-500 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:content-[''] peer-checked:bg-blue-700 peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-700" />
-            Descargar recibo siempre
-          </label>
-        </details>
-      </header>
-
       <div className="space-y-2">
-        <input type="search" className={campoVenta} placeholder="Buscar por nombre o código" aria-label="Buscar por nombre o código"
-          value={busqueda} onChange={evento => setBusqueda(evento.target.value)} />
+        <BuscarProducto texto={busqueda.texto} onChange={texto => setBusqueda({ texto, exacta: false })}
+          onEscanear={() => abrirScanner('buscar')} escaneoDeshabilitado={scannerBloqueado} />
         <EstadoCatalogo cargando={cargando} fallo={fallo} cargar={() => void cargar()} />
         {consultandoCodigo && !modo && <p role="status" className="text-sm text-slate-600">Buscando código…</p>}
         {consulta && !fallo && !cargando && (
@@ -249,14 +231,18 @@ export default function VenderPage() {
               {resultados.map(producto => (
                 <li key={producto.id}>
                   <button type="button" className="flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-blue-50 disabled:opacity-40"
-                    disabled={ocupado} onClick={() => { agregar(producto); setBusqueda('') }}>
+                    disabled={ocupado} onClick={() => { agregar(producto); setBusqueda({ texto: '', exacta: false }) }}>
                     <span className="min-w-0 break-words font-medium">{producto.nombre}</span>
                     <span className="shrink-0 whitespace-nowrap text-sm tabular-nums">{cop.format(producto.precio)}</span>
                   </button>
                 </li>
               ))}
             </ul>
-          ) : <p className="text-sm text-slate-600">No hay productos que coincidan.</p>
+          ) : (
+            <p role="status" className="text-sm text-slate-600">
+              {busqueda.exacta ? `No hay un producto con el código ${consulta}.` : 'No hay productos que coincidan.'}
+            </p>
+          )
         )}
       </div>
 
@@ -297,7 +283,10 @@ export default function VenderPage() {
         <AvisoVenta aviso={aviso} onCerrar={cerrarAviso} className={`fixed inset-x-3 bottom-[calc(7rem+var(--altura-navegacion))] z-50 mx-auto mb-0 max-w-md ${aviso?.accion ? '' : 'pointer-events-none'}`} />
       )}
 
-      {modo && (
+      {modo === 'buscar' && (
+        <Scanner modo="uno" onCodigo={codigo => setBusqueda({ texto: codigo, exacta: true })} onCerrar={() => setModo(null)} />
+      )}
+      {(modo === 'uno' || modo === 'varios') && (
         <Scanner modo={modo} historial={historial.current} pausado={consultandoCodigo || Boolean(codigoNuevo)} onCodigo={leerCodigo} aviso={avisoOperativo} onCerrar={() => setModo(null)}>
           {modo === 'varios' && (
             <div className="mx-auto max-w-lg space-y-1">

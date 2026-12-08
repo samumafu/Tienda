@@ -78,7 +78,6 @@ export default function VincularCodigosPage() {
         <Link href="/productos" className="inline-flex min-h-11 items-center rounded-xl px-2 font-semibold text-blue-800 hover:bg-blue-50">‹ Volver a Productos</Link>
         <Link href="/productos/importar" className="inline-flex min-h-11 items-center rounded-xl px-2 font-semibold text-blue-800 hover:bg-blue-50">Importar CSV</Link>
       </div>
-      <h1 className="titulo-pagina">Vincular códigos</h1>
       <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50 p-4 text-blue-950">
         <p className="text-lg font-semibold">{vinculados} de {total} vinculados</p>
         <progress className="h-2 w-full overflow-hidden rounded-full accent-blue-700" max={total || 1} value={vinculados} aria-label="Progreso de vinculación" />

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { MenuSuperior, NavegacionInferior } from "@/components/Navegacion";
+import { Encabezado, NavegacionInferior } from "@/components/Navegacion";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -26,23 +26,8 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body className={`${geistSans.variable} ${geistMono.variable} min-h-screen antialiased`}>
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
-          <div className="mx-auto max-w-5xl px-3 sm:px-6">
-            <div className="flex items-center justify-between h-14 sm:h-16">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-blue-50 p-2 text-blue-700">
-                  <svg className="size-5 sm:size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                  </svg>
-                </div>
-                <span className="text-base sm:text-lg font-semibold tracking-tight text-gray-900">Licorera El Estanco</span>
-              </div>
-
-              <MenuSuperior />
-            </div>
-          </div>
-        </header>
-        <main className="mx-auto w-full max-w-5xl px-3 pt-4 pb-[calc(1rem+var(--altura-navegacion))] sm:px-6 sm:pt-6 sm:pb-[calc(1.5rem+var(--altura-navegacion))]">{children}</main>
+        <Encabezado />
+        <main className="mx-auto w-full max-w-5xl px-3 pt-3 pb-[calc(1rem+var(--altura-navegacion))] sm:px-6 sm:pt-4 sm:pb-[calc(1.5rem+var(--altura-navegacion))]">{children}</main>
         <NavegacionInferior />
       </body>
     </html>

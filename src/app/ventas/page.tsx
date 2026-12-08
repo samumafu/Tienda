@@ -24,7 +24,6 @@ export default function VentasPage() {
 
   return (
     <div className="pagina-app">
-      <h1 className="titulo-pagina">Ventas</h1>
       <section className="superficie">
         {ventas.length === 0 ? (
           <p className="p-4 text-sm text-slate-600">No hay ventas registradas.</p>

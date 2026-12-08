@@ -68,8 +68,6 @@ export default function FiadoresPage() {
 
   return (
     <div className="pagina-app">
-      <h1 className="titulo-pagina">Fiadores</h1>
-
       <section className="superficie space-y-2 p-3 sm:p-4">
         <h2 className="font-semibold">Agregar fiador</h2>
         <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
