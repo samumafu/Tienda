@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Fiado, Fiador, ProductoFiado } from '@/lib/types'
 import { exportarFiadoPDF, exportarEstadoCuentaFiadorPDF } from '@/lib/pdf'
+import { botonPeligro, botonPrimario, botonSecundario, campoVenta, cop, DialogoVenta } from '@/components/VentaUI'
 
 export default function FiadosPage() {
   const [fiados, setFiados] = useState<Fiado[]>([])
@@ -154,93 +155,88 @@ export default function FiadosPage() {
     return lista
   }, [fiados, filtroFiador])
 
-  return (
-    <div className="max-w-3xl mx-auto p-5 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Fiados</h1>
-      </div>
+  function cerrarEdicionFiado() {
+    setEditingFiado(null)
+    setEditProductos([])
+  }
 
-      <section className="bg-white/70 backdrop-blur rounded-2xl shadow-sm border border-gray-200 p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
-          <div className="relative">
-            <input
-              placeholder="Buscar fiador"
-              className="w-full border border-gray-200 rounded-xl px-3 py-2 pl-9 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              value={filtroFiador}
-              onChange={e => setFiltroFiador(e.target.value)}
-            />
-            <div className="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none">
-              <svg className="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </div>
-          </div>
-          <button onClick={() => setMostrarCrearFiador(v => !v)} className="px-3 py-2 rounded-xl bg-blue-600 text-white">{mostrarCrearFiador ? 'Ocultar' : 'Agregar fiador'}</button>
-          <button onClick={() => setMostrarPerfiles(v => !v)} className="px-3 py-2 rounded-xl bg-gray-100 text-gray-800 border border-gray-200">{mostrarPerfiles ? 'Ocultar perfiles' : 'Ver perfiles'}</button>
-          {mostrarCrearFiador && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:col-span-2">
-              <input value={nuevoFiadorNombre} onChange={e => setNuevoFiadorNombre(e.target.value)} placeholder="Nombre" className="border rounded-xl px-3 py-2" />
-              <input value={nuevoFiadorTelefono} onChange={e => setNuevoFiadorTelefono(e.target.value)} placeholder="Teléfono (opcional)" className="border rounded-xl px-3 py-2" />
-              <button onClick={crearFiador} className="px-3 py-2 rounded-xl bg-blue-600 text-white">Crear</button>
-            </div>
-          )}
+  function mostrarFiado(fiado: Fiado) {
+    const total = fiado.productos.reduce((suma, producto) => suma + producto.cantidad * producto.valorUnitario, 0)
+    const abonado = fiado.productos.reduce((suma, producto) => suma + (producto.abonado || 0), 0)
+    const pendiente = total - abonado
+    const fecha = fiado.productos[0]?.fecha ? new Date(fiado.productos[0].fecha) : new Date()
+
+    return (
+      <div key={fiado.id} className="space-y-2 py-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-sm text-slate-600">{fecha.toLocaleDateString('es-CO')} · {fiado.productos.length} productos</span>
+          <span className="text-sm font-semibold tabular-nums">Pendiente {cop.format(pendiente)}</span>
         </div>
+        <div className="grid grid-cols-2 gap-2 sm:flex">
+          <button onClick={() => exportarFiadoPDF(fiado)} className={`${botonSecundario} text-sm`}>Factura</button>
+          <button onClick={() => abrirEditarFiado(fiado)} className={`${botonSecundario} text-sm`}>Editar</button>
+        </div>
+        <details>
+          <summary className="min-h-11 cursor-pointer rounded-lg px-2 text-sm leading-11 font-medium text-blue-800 hover:bg-blue-50">Gestionar saldo</summary>
+          <form className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-[1fr_auto_auto_auto]" onSubmit={evento => {
+            evento.preventDefault()
+            const monto = Number(new FormData(evento.currentTarget).get('monto'))
+            if (monto > 0) void abonar(fiado.id, monto)
+          }}>
+            <input name="monto" type="number" inputMode="numeric" min="1" step="1" required placeholder="Monto en COP" aria-label="Monto a abonar" className={campoVenta} />
+            <button type="submit" className={`${botonPrimario} px-2 text-sm`}>Abonar</button>
+            <button type="button" onClick={() => abonar(fiado.id, pendiente)} className={`${botonSecundario} px-2 text-sm`}>Marcar como pagado</button>
+            <button type="button" onClick={() => eliminarFiado(fiado.id)} className={`${botonPeligro} px-2 text-sm`}>Eliminar</button>
+          </form>
+        </details>
+      </div>
+    )
+  }
+
+  return (
+    <div className="pagina-app">
+      <h1 className="titulo-pagina">Fiados</h1>
+      <section className="superficie space-y-2 p-3">
+        <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[1fr_auto_auto]">
+          <input type="search" className={`${campoVenta} col-span-2 sm:col-span-1`} placeholder="Buscar por cliente" aria-label="Buscar por cliente"
+            value={filtroFiador} onChange={e => setFiltroFiador(e.target.value)} />
+          <button onClick={() => setMostrarCrearFiador(v => !v)} aria-expanded={mostrarCrearFiador} className={`${botonPrimario} px-2 text-sm`}>{mostrarCrearFiador ? 'Cerrar formulario' : 'Agregar fiador'}</button>
+          <button onClick={() => setMostrarPerfiles(v => !v)} aria-expanded={mostrarPerfiles} className={`${botonSecundario} px-2 text-sm`}>{mostrarPerfiles ? 'Ocultar perfiles' : 'Ver perfiles'}</button>
+        </div>
+        {mostrarCrearFiador && (
+          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+            <input value={nuevoFiadorNombre} onChange={e => setNuevoFiadorNombre(e.target.value)} placeholder="Nombre" aria-label="Nombre" className={campoVenta} />
+            <input type="tel" value={nuevoFiadorTelefono} onChange={e => setNuevoFiadorTelefono(e.target.value)} placeholder="Teléfono (opcional)" aria-label="Teléfono (opcional)" className={campoVenta} />
+            <button onClick={crearFiador} className={botonPrimario}>Crear</button>
+          </div>
+        )}
       </section>
 
       {mostrarPerfiles && (
-        <section className="bg-white/70 backdrop-blur rounded-2xl shadow-sm border border-gray-200 p-4">
-          <h2 className="font-semibold mb-2">Perfiles de fiadores</h2>
+        <section className="space-y-2">
+          <h2 className="font-semibold">Perfiles de fiadores</h2>
           {fiadores.length === 0 ? (
-            <p className="text-sm text-gray-500">No hay fiadores registrados.</p>
+            <p className="estado-vacio">No hay fiadores registrados.</p>
           ) : (
-            <div className="space-y-3">
+            <div className="superficie divide-y divide-slate-200">
               {fiadores.map(fiador => {
-                const lista = fiados.filter(f => (f.fiadorId && f.fiadorId === fiador.id) || (!f.fiadorId && f.nombre === fiador.nombre))
-                const totalPendiente = lista.reduce((acc, f) => acc + f.productos.reduce((a, p) => a + (p.cantidad*p.valorUnitario - (p.abonado || 0)), 0), 0)
+                const lista = fiados.filter(f => f.fiadorId ? f.fiadorId === fiador.id : f.nombre === fiador.nombre)
+                const totalPendiente = lista.reduce((acc, f) => acc + f.productos.reduce((a, p) => a + (p.cantidad * p.valorUnitario - (p.abonado || 0)), 0), 0)
                 return (
-                  <div key={fiador.id} className="bg-white rounded-xl border border-gray-200 p-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                      <input value={ediciones[fiador.id]?.nombre ?? fiador.nombre} onChange={e => handleEdicion(fiador.id, 'nombre', e.target.value)} className="border rounded-xl px-3 py-2" />
-                      <input value={ediciones[fiador.id]?.telefono ?? fiador.telefono ?? ''} onChange={e => handleEdicion(fiador.id, 'telefono', e.target.value)} className="border rounded-xl px-3 py-2" placeholder="Teléfono" />
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => guardarEdiciones(fiador.id)} className="px-3 py-2 rounded-xl bg-blue-600 text-white">Guardar</button>
-                        <button onClick={() => eliminarPerfilFiador(fiador.id)} className="px-3 py-2 rounded-xl bg-red-100 text-red-700">Eliminar</button>
+                  <div key={fiador.id} className="space-y-2 p-3 sm:p-4">
+                    <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                      <input value={ediciones[fiador.id]?.nombre ?? fiador.nombre} onChange={e => handleEdicion(fiador.id, 'nombre', e.target.value)} aria-label="Nombre del fiador" className={campoVenta} />
+                      <input type="tel" value={ediciones[fiador.id]?.telefono ?? fiador.telefono ?? ''} onChange={e => handleEdicion(fiador.id, 'telefono', e.target.value)} aria-label="Teléfono del fiador" className={campoVenta} placeholder="Teléfono" />
+                      <div className="grid grid-cols-2 gap-2">
+                        <button onClick={() => guardarEdiciones(fiador.id)} className={botonPrimario}>Guardar</button>
+                        <button onClick={() => eliminarPerfilFiador(fiador.id)} className={botonPeligro}>Eliminar</button>
                       </div>
                     </div>
-                    <div className="mt-3 flex items-center justify-between">
-                      <span className="text-sm font-semibold">Pendiente: ${totalPendiente.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                      <button onClick={() => exportarEstadoCuentaFiadorPDF(fiador.nombre, lista)} className="px-3 py-1.5 rounded-xl bg-gray-100">Exportar estado</button>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold tabular-nums">Pendiente {cop.format(totalPendiente)}</span>
+                      <button onClick={() => exportarEstadoCuentaFiadorPDF(fiador.nombre, lista)} className={`${botonSecundario} shrink-0 px-3 text-sm`}>Exportar estado</button>
                     </div>
-                    <div className="mt-2 space-y-2">
-                      {lista.map(f => {
-                        const total = f.productos.reduce((a, p) => a + p.cantidad*p.valorUnitario, 0)
-                        const abon = f.productos.reduce((a, p) => a + (p.abonado || 0), 0)
-                        const pend = total - abon
-                        const fecha = f.productos[0]?.fecha ? new Date(f.productos[0]?.fecha) : new Date()
-                        return (
-                          <div key={f.id} className="border border-gray-200 rounded-xl px-3 py-2">
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm">{fecha.toLocaleDateString('es-ES')} · {f.productos.length} productos</span>
-                              <div className="flex items-center gap-2 flex-wrap justify-end">
-                                <span className="text-sm">Pendiente ${pend.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                                <button onClick={() => exportarFiadoPDF(f)} className="text-sm px-2 py-1 rounded-lg bg-gray-100">Factura</button>
-                                <button onClick={() => abrirEditarFiado(f)} className="text-sm px-2 py-1 rounded-lg bg-amber-100 text-amber-700">Editar</button>
-                              </div>
-                            </div>
-                            <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                              <input type="number" min="0" step="0.01" placeholder="Abonar" className="border rounded-xl px-3 py-2" onKeyDown={e => {
-                                if (e.key === 'Enter') {
-                                  const valor = Number((e.target as HTMLInputElement).value)
-                                  if (!isNaN(valor) && valor > 0) abonar(f.id, valor)
-                                }
-                              }} />
-                              <button onClick={() => abonar(f.id, pend)} className="px-3 py-2 rounded-xl bg-blue-600 text-white">Marcar como pagado</button>
-                              <button onClick={() => eliminarFiado(f.id)} className="px-3 py-2 rounded-xl bg-red-100 text-red-700">Eliminar</button>
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
+                    {lista.length > 0 && <div className="divide-y divide-slate-200 border-t border-slate-200">{lista.map(mostrarFiado)}</div>}
                   </div>
                 )
               })}
@@ -249,89 +245,64 @@ export default function FiadosPage() {
         </section>
       )}
 
-      
-
-      <section className="bg-white/70 backdrop-blur rounded-2xl shadow-sm border border-gray-200 p-4">
-        <div className="flex items-center justify-between">
+      <section className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
           <h2 className="font-semibold">Fiados por cliente</h2>
-          <span className="text-sm text-gray-600">{fiadosPorCliente.length} cliente(s)</span>
+          <span className="text-sm text-slate-600">{fiadosPorCliente.length} cliente(s)</span>
         </div>
         {fiadosPorCliente.length === 0 ? (
-          <p className="text-sm text-gray-500">No hay fiados registrados.</p>
+          <p className="estado-vacio">No hay fiados registrados.</p>
         ) : (
-          <div className="space-y-3 mt-2">
+          <div className="superficie divide-y divide-slate-200">
             {fiadosPorCliente.map(([nombre, lista]) => (
-              <div key={nombre} className="bg-white rounded-xl border border-gray-200 p-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">{nombre}</p>
-                    <p className="text-xs text-gray-600">{lista.length} registro(s)</p>
+              <div key={nombre} className="p-3 sm:p-4">
+                <div className="flex items-center justify-between gap-2 pb-2">
+                  <div className="min-w-0">
+                    <p className="break-words font-semibold">{nombre}</p>
+                    <p className="text-xs text-slate-600">{lista.length} registro(s)</p>
                   </div>
-                  <button
-                    onClick={() => exportarEstadoCuentaFiadorPDF(nombre, lista)}
-                    className="px-3 py-1.5 rounded-xl bg-blue-600 text-white"
-                  >
-                    Exportar estado de cuenta
+                  <button onClick={() => exportarEstadoCuentaFiadorPDF(nombre, lista)} className={`${botonSecundario} shrink-0 px-3 text-sm`}>
+                    Exportar estado
                   </button>
                 </div>
-                <div className="mt-2 space-y-2">
-                  {lista.map(f => {
-                    const total = f.productos.reduce((a, p) => a + p.cantidad*p.valorUnitario, 0)
-                    const abon = f.productos.reduce((a, p) => a + (p.abonado || 0), 0)
-                    const pend = total - abon
-                    return (
-                      <div key={f.id} className="border border-gray-200 rounded-xl px-3 py-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm">{(f.productos[0]?.fecha ? new Date(f.productos[0]?.fecha) : new Date()).toLocaleDateString('es-ES')} · {f.productos.length} productos</span>
-                          <div className="flex items-center gap-2 flex-wrap justify-end">
-                            <span className="text-sm">Pendiente ${pend.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                            <button onClick={() => exportarFiadoPDF(f)} className="text-sm px-2 py-1 rounded-lg bg-gray-100">Factura</button>
-                            <button onClick={() => abrirEditarFiado(f)} className="text-sm px-2 py-1 rounded-lg bg-amber-100 text-amber-700">Editar</button>
-                          </div>
-                        </div>
-                        <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                          <input type="number" min="0" step="0.01" placeholder="Abonar" className="border rounded-xl px-3 py-2" onKeyDown={e => {
-                            if (e.key === 'Enter') {
-                              const valor = Number((e.target as HTMLInputElement).value)
-                              if (!isNaN(valor) && valor > 0) abonar(f.id, valor)
-                            }
-                          }} />
-                          <button onClick={() => abonar(f.id, pend)} className="px-3 py-2 rounded-xl bg-blue-600 text-white">Marcar como pagado</button>
-                          <button onClick={() => eliminarFiado(f.id)} className="px-3 py-2 rounded-xl bg-red-100 text-red-700">Eliminar</button>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
+                <div className="divide-y divide-slate-200 border-t border-slate-200">{lista.map(mostrarFiado)}</div>
               </div>
             ))}
           </div>
         )}
       </section>
+
       {editingFiado && (
-        <div className="fixed inset-0 bg-black/30 flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-lg w-full max-w-xl p-4">
-            <h3 className="text-lg font-semibold mb-2">Editar fiado</h3>
-            <p className="text-sm text-gray-600 mb-3">{editingFiado.nombre}</p>
-            <div className="space-y-3">
-              {editProductos.map((p, idx) => (
-                <div key={idx} className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-center">
-                  <input value={p.producto} onChange={e => actualizarLinea(idx, 'producto', e.target.value)} className="border rounded-xl px-3 py-2" placeholder="Producto" />
-                  <input type="number" min="1" value={p.cantidad} onChange={e => actualizarLinea(idx, 'cantidad', Number(e.target.value))} className="border rounded-xl px-3 py-2" placeholder="Cantidad" />
-                  <input type="number" min="0" step="0.01" value={p.valorUnitario} onChange={e => actualizarLinea(idx, 'valorUnitario', Number(e.target.value))} className="border rounded-xl px-3 py-2" placeholder="Valor" />
-                  <input type="number" min="0" step="0.01" value={p.abonado} onChange={e => actualizarLinea(idx, 'abonado', Number(e.target.value))} className="border rounded-xl px-3 py-2" placeholder="Abonado" />
-                  <button onClick={() => eliminarLinea(idx)} className="px-3 py-2 rounded-xl bg-red-100 text-red-700">Eliminar</button>
-                </div>
-              ))}
-              <div className="flex items-center gap-2">
-                <button onClick={agregarLinea} className="px-3 py-2 rounded-xl bg-gray-100">Agregar línea</button>
-                <div className="flex-1"></div>
-                <button onClick={() => { setEditingFiado(null); setEditProductos([]) }} className="px-3 py-2 rounded-xl bg-gray-200">Cancelar</button>
-                <button onClick={guardarEdicionFiado} className="px-3 py-2 rounded-xl bg-blue-600 text-white">Guardar cambios</button>
+        <DialogoVenta titulo="Editar fiado" onCerrar={cerrarEdicionFiado}>
+          <p className="mb-3 text-sm text-slate-600">{editingFiado.nombre}</p>
+          <div className="space-y-3">
+            {editProductos.map((p, idx) => (
+              <div key={idx} className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 p-3">
+                <label className="col-span-2 space-y-1 text-sm font-medium">
+                  Producto
+                  <input value={p.producto} onChange={e => actualizarLinea(idx, 'producto', e.target.value)} className={campoVenta} />
+                </label>
+                <label className="space-y-1 text-sm font-medium">
+                  Cantidad
+                  <input type="number" inputMode="numeric" min="1" value={p.cantidad} onChange={e => actualizarLinea(idx, 'cantidad', Number(e.target.value))} className={campoVenta} />
+                </label>
+                <label className="space-y-1 text-sm font-medium">
+                  Valor en COP
+                  <input type="number" inputMode="numeric" min="0" step="1" value={p.valorUnitario} onChange={e => actualizarLinea(idx, 'valorUnitario', Number(e.target.value))} className={campoVenta} />
+                </label>
+                <label className="space-y-1 text-sm font-medium">
+                  Abonado
+                  <input type="number" inputMode="numeric" min="0" step="1" value={p.abonado} onChange={e => actualizarLinea(idx, 'abonado', Number(e.target.value))} className={campoVenta} />
+                </label>
+                <button onClick={() => eliminarLinea(idx)} className={`${botonPeligro} self-end`}>Eliminar línea</button>
               </div>
+            ))}
+            <div className="grid grid-cols-2 gap-2 text-sm">
+              <button onClick={agregarLinea} className={`${botonSecundario} px-2`}>Agregar línea</button>
+              <button onClick={guardarEdicionFiado} className={`${botonPrimario} px-2`}>Guardar cambios</button>
             </div>
           </div>
-        </div>
+        </DialogoVenta>
       )}
     </div>
   )

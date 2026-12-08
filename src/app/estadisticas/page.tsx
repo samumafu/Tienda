@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { Producto, Venta } from '@/lib/types'
+import { botonPrimario, botonSecundario, cop } from '@/components/VentaUI'
 
 type Rango = 'diario' | 'semanal' | 'mensual'
 
@@ -62,15 +63,16 @@ export default function EstadisticasPage() {
   const stockBajo = useMemo(() => productos.filter(p => p.stock <= 5), [productos])
 
   return (
-    <div className="max-w-4xl mx-auto p-5 space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Estadísticas</h1>
-        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+    <div className="pagina-app">
+      <div className="grid gap-3 sm:flex sm:items-center sm:justify-between">
+        <h1 className="titulo-pagina">Estadísticas</h1>
+        <div className="grid grid-cols-3 gap-2">
           {(['diario','semanal','mensual'] as Rango[]).map(op => (
             <button
               key={op}
               onClick={() => setRango(op)}
-              className={`px-3 py-2 rounded-xl border ${rango === op ? 'bg-blue-600 text-white border-blue-600' : 'bg-white/70 text-gray-700 border-gray-200'} backdrop-blur shrink-0`}
+              aria-pressed={rango === op}
+              className={`${rango === op ? botonPrimario : botonSecundario} px-2 text-sm sm:px-4`}
             >
               {op.charAt(0).toUpperCase() + op.slice(1)}
             </button>
@@ -78,55 +80,55 @@ export default function EstadisticasPage() {
         </div>
       </div>
 
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white/70 backdrop-blur rounded-2xl shadow-sm border border-gray-200 p-4">
-          <p className="text-sm text-gray-600">Total ganado</p>
-          <p className="text-2xl font-semibold">${totalGanado.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+      <section className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="col-span-2 rounded-xl border border-blue-200 bg-blue-50 p-3 sm:col-span-1">
+          <p className="text-sm text-blue-900">Total ganado</p>
+          <p className="break-words text-2xl font-semibold tabular-nums text-blue-950">{cop.format(totalGanado)}</p>
         </div>
-        <div className="bg-white/70 backdrop-blur rounded-2xl shadow-sm border border-gray-200 p-4">
-          <p className="text-sm text-gray-600">Ventas</p>
-          <p className="text-2xl font-semibold">{ventasFiltradas.length}</p>
+        <div className="superficie p-3">
+          <p className="text-sm text-slate-600">Ventas</p>
+          <p className="text-xl font-semibold tabular-nums">{ventasFiltradas.length}</p>
         </div>
-        <div className="bg-white/70 backdrop-blur rounded-2xl shadow-sm border border-gray-200 p-4">
-          <p className="text-sm text-gray-600">Ítems vendidos</p>
-          <p className="text-2xl font-semibold">{itemsVendidos.reduce((acc,i)=>acc+i.cantidad,0)}</p>
+        <div className="superficie p-3">
+          <p className="text-sm text-slate-600">Ítems vendidos</p>
+          <p className="text-xl font-semibold tabular-nums">{itemsVendidos.reduce((acc,i)=>acc+i.cantidad,0)}</p>
         </div>
       </section>
 
-      <section className="bg-white/70 backdrop-blur rounded-2xl shadow-sm border border-gray-200 p-4">
+      <section className="superficie p-4">
         <h2 className="font-semibold mb-2">Top vendidos</h2>
         {topVendidos.length === 0 ? (
-          <p className="text-sm text-gray-500">Sin datos en este rango.</p>
+          <p className="text-sm text-slate-600">Sin datos en este rango.</p>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-200">
             {topVendidos.map(t => (
-              <div key={t.id} className="flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2">
-                <span className="text-sm font-medium">{t.nombre}</span>
-                <span className="text-sm text-gray-700">{t.cantidad} unidades</span>
+              <div key={t.id} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0 break-words text-sm font-medium">{t.nombre}</span>
+                <span className="shrink-0 text-sm tabular-nums text-slate-700">{t.cantidad} unidades</span>
               </div>
             ))}
           </div>
         )}
       </section>
 
-      <section className="bg-white/70 backdrop-blur rounded-2xl shadow-sm border border-gray-200 p-4">
-        <div className="flex items-center justify-between">
+      <section className="superficie space-y-2 p-4">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold">Productos con bajo stock</h2>
           {stockBajo.length > 0 && (
-            <span className="px-3 py-1.5 rounded-xl bg-red-100 text-red-700 border border-red-200">Alerta: {stockBajo.length}</span>
+            <span className="rounded-lg bg-amber-50 px-2 py-1 text-sm font-medium text-amber-950">{stockBajo.length}</span>
           )}
         </div>
         {stockBajo.length === 0 ? (
-          <p className="text-sm text-gray-500">Todos los productos tienen stock suficiente.</p>
+          <p className="text-sm text-slate-600">Todos los productos tienen stock suficiente.</p>
         ) : (
-          <div className="space-y-2 mt-2">
+          <div className="divide-y divide-slate-200">
             {stockBajo.map(p => (
-              <div key={p.id} className="flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2">
-                <div>
-                  <p className="text-sm font-medium">{p.nombre}</p>
-                  <p className="text-xs text-gray-600">{p.categoria || 'Sin categoría'}</p>
+              <div key={p.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-medium">{p.nombre}</p>
+                  <p className="text-xs text-slate-600">{p.categoria || 'Sin categoría'}</p>
                 </div>
-                <span className="text-sm font-semibold text-red-700">{p.stock} u.</span>
+                <span className="shrink-0 text-sm font-semibold tabular-nums text-amber-900">{p.stock} u.</span>
               </div>
             ))}
           </div>

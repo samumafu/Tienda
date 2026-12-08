@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Fiador, Fiado } from '@/lib/types'
 import { exportarEstadoCuentaFiadorPDF } from '@/lib/pdf'
+import { botonPeligro, botonPrimario, botonSecundario, campoVenta, cop } from '@/components/VentaUI'
 
 export default function FiadoresPage() {
   const [fiadores, setFiadores] = useState<Fiador[]>([])
@@ -66,61 +67,60 @@ export default function FiadoresPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto p-5 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Fiadores</h1>
-      </div>
+    <div className="pagina-app">
+      <h1 className="titulo-pagina">Fiadores</h1>
 
-      <section className="bg-white/70 backdrop-blur rounded-2xl shadow-sm border border-gray-200 p-4">
-        <h2 className="font-semibold mb-2">Agregar fiador</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Nombre" className="border rounded-xl px-3 py-2" />
-          <input value={telefono} onChange={e => setTelefono(e.target.value)} placeholder="Teléfono (opcional)" className="border rounded-xl px-3 py-2" />
-          <button onClick={crearFiador} className="px-3 py-2 rounded-xl bg-blue-600 text-white">Crear</button>
+      <section className="superficie space-y-2 p-3 sm:p-4">
+        <h2 className="font-semibold">Agregar fiador</h2>
+        <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+          <input value={nombre} onChange={e => setNombre(e.target.value)} aria-label="Nombre" placeholder="Nombre" className={campoVenta} />
+          <input type="tel" value={telefono} onChange={e => setTelefono(e.target.value)} aria-label="Teléfono (opcional)" placeholder="Teléfono (opcional)" className={campoVenta} />
+          <button onClick={crearFiador} className={botonPrimario}>Crear</button>
         </div>
       </section>
 
-      <section className="bg-white/70 backdrop-blur rounded-2xl shadow-sm border border-gray-200 p-4">
-        <h2 className="font-semibold mb-2">Perfiles</h2>
+      <section className="space-y-2">
+        <h2 className="font-semibold">Perfiles</h2>
         {fiadosPorFiador.length === 0 ? (
-          <p className="text-sm text-gray-500">No hay fiadores con deudas registradas.</p>
+          <p className="estado-vacio">No hay fiadores con deudas registradas.</p>
         ) : (
-          <div className="space-y-3">
+          <div className="superficie divide-y divide-slate-200">
             {fiadosPorFiador.map(({ fiador, lista }) => {
               const totalPendiente = lista.reduce((acc, f) => acc + f.productos.reduce((a, p) => a + (p.cantidad*p.valorUnitario - (p.abonado || 0)), 0), 0)
               return (
-                <div key={fiador.id} className="bg-white rounded-xl border border-gray-200 p-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-medium">{fiador.nombre}</p>
-                      {fiador.telefono && <p className="text-xs text-gray-600">{fiador.telefono}</p>}
+                <div key={fiador.id} className="space-y-2 p-3 sm:p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="break-words font-semibold">{fiador.nombre}</p>
+                      {fiador.telefono && <p className="break-words text-xs text-slate-600">{fiador.telefono}</p>}
+                      <p className="text-sm tabular-nums text-slate-700">Pendiente {cop.format(totalPendiente)}</p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold">Pendiente: ${totalPendiente.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                      <button onClick={() => exportarEstadoCuentaFiadorPDF(fiador.nombre, lista)} className="px-3 py-1.5 rounded-xl bg-gray-100">Exportar estado</button>
-                    </div>
+                    <button onClick={() => exportarEstadoCuentaFiadorPDF(fiador.nombre, lista)} className={`${botonSecundario} shrink-0 px-3 text-sm`}>Exportar estado</button>
                   </div>
-                  <div className="mt-2 space-y-2">
+                  <div className="divide-y divide-slate-200 border-t border-slate-200">
                     {lista.map(f => {
                       const total = f.productos.reduce((a, p) => a + p.cantidad*p.valorUnitario, 0)
                       const abon = f.productos.reduce((a, p) => a + (p.abonado || 0), 0)
                       const pend = total - abon
                       return (
-                        <div key={f.id} className="border rounded-xl px-3 py-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm">{new Date().toLocaleDateString('es-ES')} · {f.productos.length} productos</span>
-                            <span className="text-sm">Pendiente ${pend.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        <div key={f.id} className="py-2">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
+                            <span>{new Date().toLocaleDateString('es-CO')} · {f.productos.length} productos</span>
+                            <span className="font-medium tabular-nums">Pendiente {cop.format(pend)}</span>
                           </div>
-                          <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                            <input type="number" min="0" step="0.01" placeholder="Abonar" className="border rounded-xl px-3 py-2" onKeyDown={e => {
-                              if (e.key === 'Enter') {
-                                const valor = Number((e.target as HTMLInputElement).value)
-                                if (!isNaN(valor) && valor > 0) abonar(f.id, valor)
-                              }
-                            }} />
-                            <button onClick={() => abonar(f.id, pend)} className="px-3 py-2 rounded-xl bg-blue-600 text-white">Marcar como pagado</button>
-                            <button onClick={() => eliminarFiado(f.id)} className="px-3 py-2 rounded-xl bg-red-100 text-red-700">Eliminar registro</button>
-                          </div>
+                          <details>
+                            <summary className="min-h-11 cursor-pointer rounded-lg px-2 text-sm leading-11 font-medium text-blue-800 hover:bg-blue-50">Gestionar saldo</summary>
+                            <form className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-[1fr_auto_auto_auto]" onSubmit={evento => {
+                              evento.preventDefault()
+                              const monto = Number(new FormData(evento.currentTarget).get('monto'))
+                              if (monto > 0) void abonar(f.id, monto)
+                            }}>
+                              <input name="monto" type="number" inputMode="numeric" min="1" step="1" required aria-label="Monto a abonar" placeholder="Monto en COP" className={campoVenta} />
+                              <button type="submit" className={`${botonPrimario} px-2 text-sm`}>Abonar</button>
+                              <button type="button" onClick={() => abonar(f.id, pend)} className={`${botonSecundario} px-2 text-sm`}>Marcar como pagado</button>
+                              <button type="button" onClick={() => eliminarFiado(f.id)} className={`${botonPeligro} px-2 text-sm`}>Eliminar registro</button>
+                            </form>
+                          </details>
                         </div>
                       )
                     })}

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Venta } from '@/lib/types'
 import { exportarVentaPDF } from '@/lib/pdf'
+import { botonSecundario, cop } from '@/components/VentaUI'
 
 export default function VentasPage() {
   const [ventas, setVentas] = useState<Venta[]>([])
@@ -22,20 +23,20 @@ export default function VentasPage() {
   }, [])
 
   return (
-    <div className="max-w-3xl mx-auto p-5 space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Ventas</h1>
-      <section className="bg-white/70 backdrop-blur rounded-2xl shadow-sm border border-gray-200 p-4">
+    <div className="pagina-app">
+      <h1 className="titulo-pagina">Ventas</h1>
+      <section className="superficie">
         {ventas.length === 0 ? (
-          <p className="text-sm text-gray-500">No hay ventas registradas.</p>
+          <p className="p-4 text-sm text-slate-600">No hay ventas registradas.</p>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-200">
             {ventas.map(v => (
-              <div key={v.id} className="flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2">
-                <div>
-                  <p className="text-sm font-medium">{new Date(v.fecha).toLocaleString('es-ES')}</p>
-                  <p className="text-xs text-gray-600">{v.items.length} ítem(s) · Total ${v.total.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+              <div key={v.id} className="flex items-center justify-between gap-2 p-3 sm:px-4">
+                <div className="min-w-0">
+                  <p className="font-semibold tabular-nums">{cop.format(v.total)}</p>
+                  <p className="text-xs text-slate-600">{new Date(v.fecha).toLocaleString('es-CO')} · {v.items.length} ítem(s)</p>
                 </div>
-                <button onClick={() => exportarVentaPDF(v)} className="px-3 py-1.5 rounded-xl bg-gray-100">Exportar PDF</button>
+                <button onClick={() => exportarVentaPDF(v)} className={`${botonSecundario} shrink-0 px-3 text-sm`}>Exportar PDF</button>
               </div>
             ))}
           </div>
