@@ -224,7 +224,7 @@ export default function VenderPage() {
   const avisoOperativo = aviso?.accion ? null : aviso
 
   return (
-    <div className="pagina-app pb-[calc(7rem+env(safe-area-inset-bottom))]">
+    <div className="pagina-app pb-28">
       <header className="flex items-center justify-between gap-2">
         <h1 className="titulo-pagina">Vender</h1>
         <details className="relative">
@@ -283,7 +283,7 @@ export default function VenderPage() {
         )}
       </section>
 
-      <section aria-label="Total y pago" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))]">
+      <section aria-label="Total y pago" className="fixed inset-x-0 bottom-[var(--altura-navegacion)] z-40 mb-0 border-t border-slate-200 bg-white px-3 pt-2 pb-2.5">
         <div className="mx-auto max-w-3xl space-y-2">
           <div className="flex items-baseline justify-between gap-2"><span className="font-semibold">Total</span><strong className="text-2xl tabular-nums">{cop.format(total)}</strong></div>
           <div className="grid grid-cols-[2fr_1fr] gap-2">
@@ -294,7 +294,7 @@ export default function VenderPage() {
       </section>
 
       {!modo && !fiar && !advertencia && (
-        <AvisoVenta aviso={aviso} onCerrar={cerrarAviso} className={`fixed inset-x-3 bottom-[calc(7rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md ${aviso?.accion ? '' : 'pointer-events-none'}`} />
+        <AvisoVenta aviso={aviso} onCerrar={cerrarAviso} className={`fixed inset-x-3 bottom-[calc(7rem+var(--altura-navegacion))] z-50 mx-auto mb-0 max-w-md ${aviso?.accion ? '' : 'pointer-events-none'}`} />
       )}
 
       {modo && (

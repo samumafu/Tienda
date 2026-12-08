@@ -3,6 +3,13 @@
 :root {
   --background: #f5f8fc;
   --foreground: #172941;
+  --altura-navegacion: calc(3.5rem + env(safe-area-inset-bottom));
+}
+
+@media (width >= 64rem) {
+  :root {
+    --altura-navegacion: 0px;
+  }
 }
 
 @theme inline {
