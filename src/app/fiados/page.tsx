@@ -200,7 +200,7 @@ export default function FiadosPage() {
           <input type="search" className={`${campoVenta} col-span-2 sm:col-span-1`} placeholder="Buscar por cliente" aria-label="Buscar por cliente"
             value={filtroFiador} onChange={e => setFiltroFiador(e.target.value)} />
           <button onClick={() => setMostrarCrearFiador(v => !v)} aria-expanded={mostrarCrearFiador} className={`${botonPrimario} px-2 text-sm`}>{mostrarCrearFiador ? 'Cerrar formulario' : 'Agregar fiador'}</button>
-          <button onClick={() => setMostrarPerfiles(v => !v)} aria-expanded={mostrarPerfiles} className={`${botonSecundario} px-2 text-sm`}>{mostrarPerfiles ? 'Ocultar perfiles' : 'Ver perfiles'}</button>
+          <button type="button" onClick={() => setMostrarPerfiles(true)} aria-haspopup="dialog" className={`${botonSecundario} px-2 text-sm`}>Ver perfiles</button>
         </div>
         {mostrarCrearFiador && (
           <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
@@ -212,36 +212,41 @@ export default function FiadosPage() {
       </section>
 
       {mostrarPerfiles && (
-        <section className="space-y-2">
-          <h2 className="font-semibold">Perfiles de fiadores</h2>
+        <DialogoVenta titulo="Perfiles de fiadores" onCerrar={() => setMostrarPerfiles(false)}>
           {fiadores.length === 0 ? (
             <p className="estado-vacio">No hay fiadores registrados.</p>
           ) : (
-            <div className="superficie divide-y divide-slate-200">
+            <div className="superficie max-h-[65dvh] divide-y divide-slate-200 overflow-y-auto overscroll-contain">
               {fiadores.map(fiador => {
                 const lista = fiados.filter(f => f.fiadorId ? f.fiadorId === fiador.id : f.nombre === fiador.nombre)
                 const totalPendiente = lista.reduce((acc, f) => acc + f.productos.reduce((a, p) => a + (p.cantidad * p.valorUnitario - (p.abonado || 0)), 0), 0)
                 return (
-                  <div key={fiador.id} className="space-y-2 p-3 sm:p-4">
-                    <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                      <input value={ediciones[fiador.id]?.nombre ?? fiador.nombre} onChange={e => handleEdicion(fiador.id, 'nombre', e.target.value)} aria-label="Nombre del fiador" className={campoVenta} />
-                      <input type="tel" value={ediciones[fiador.id]?.telefono ?? fiador.telefono ?? ''} onChange={e => handleEdicion(fiador.id, 'telefono', e.target.value)} aria-label="Teléfono del fiador" className={campoVenta} placeholder="Teléfono" />
-                      <div className="grid grid-cols-2 gap-2">
-                        <button onClick={() => guardarEdiciones(fiador.id)} className={botonPrimario}>Guardar</button>
-                        <button onClick={() => eliminarPerfilFiador(fiador.id)} className={botonPeligro}>Eliminar</button>
+                  <details key={fiador.id} name="perfiles-fiadores" className="group">
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 hover:bg-blue-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-700 [&::-webkit-details-marker]:hidden">
+                      <span className="min-w-0 flex-1 break-words font-semibold">{fiador.nombre}</span>
+                      <span className="max-w-[48%] text-right text-sm tabular-nums text-slate-700 [overflow-wrap:anywhere]">Pendiente {cop.format(totalPendiente)}</span>
+                      <svg className="size-4 shrink-0 text-blue-800 group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                      </svg>
+                    </summary>
+                    <div className="space-y-2 border-t border-slate-200 p-3 sm:p-4">
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <input value={ediciones[fiador.id]?.nombre ?? fiador.nombre} onChange={e => handleEdicion(fiador.id, 'nombre', e.target.value)} aria-label="Nombre del fiador" className={campoVenta} />
+                        <input type="tel" value={ediciones[fiador.id]?.telefono ?? fiador.telefono ?? ''} onChange={e => handleEdicion(fiador.id, 'telefono', e.target.value)} aria-label="Teléfono del fiador" className={campoVenta} placeholder="Teléfono" />
                       </div>
+                      <div className="grid grid-cols-2 gap-2 sm:flex">
+                        <button type="button" onClick={() => guardarEdiciones(fiador.id)} className={botonPrimario}>Guardar</button>
+                        <button type="button" onClick={() => eliminarPerfilFiador(fiador.id)} className={botonPeligro}>Eliminar</button>
+                        <button type="button" onClick={() => exportarEstadoCuentaFiadorPDF(fiador.nombre, lista)} className={`${botonSecundario} col-span-2 text-sm`}>Exportar estado</button>
+                      </div>
+                      {lista.length > 0 && <div className="divide-y divide-slate-200 border-t border-slate-200">{lista.map(mostrarFiado)}</div>}
                     </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold tabular-nums">Pendiente {cop.format(totalPendiente)}</span>
-                      <button onClick={() => exportarEstadoCuentaFiadorPDF(fiador.nombre, lista)} className={`${botonSecundario} shrink-0 px-3 text-sm`}>Exportar estado</button>
-                    </div>
-                    {lista.length > 0 && <div className="divide-y divide-slate-200 border-t border-slate-200">{lista.map(mostrarFiado)}</div>}
-                  </div>
+                  </details>
                 )
               })}
             </div>
           )}
-        </section>
+        </DialogoVenta>
       )}
 
       <section className="space-y-2">
