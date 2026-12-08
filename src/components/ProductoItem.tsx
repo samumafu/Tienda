@@ -11,8 +11,7 @@ export default function ProductoItem({ producto, onDelete, onEdit }: {
 }) {
   const menuRef = useRef<HTMLDetailsElement>(null)
   const [menuAbierto, setMenuAbierto] = useState(false)
-  const colorStock = producto.stock === 0 ? 'text-red-800'
-    : producto.stock <= 5 ? 'text-amber-800' : 'text-slate-700'
+  const colorStock = producto.stock === 0 ? 'text-red-800' : 'text-emerald-800'
 
   useEffect(() => {
     if (!menuAbierto) return
@@ -41,12 +40,12 @@ export default function ProductoItem({ producto, onDelete, onEdit }: {
   }, [menuAbierto])
 
   return (
-    <article className="superficie grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 pt-1 pb-3 sm:px-4">
-      <div className="flex items-baseline justify-between gap-2 py-2">
+    <article className="superficie grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 pt-3 pb-1 sm:px-4">
+      <div className="col-span-2 flex items-baseline justify-between gap-2">
         <h2 className="min-w-0 break-words font-semibold leading-snug">{producto.nombre}</h2>
         <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-slate-900">{cop.format(producto.precio)}</span>
       </div>
-      <div className="flex items-center">
+      <div className="col-start-2 row-start-2 flex items-center">
         <details ref={menuRef} name="opciones-producto" className="relative"
           onToggle={evento => setMenuAbierto(evento.currentTarget.open)}>
           <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-lg text-slate-600 hover:bg-blue-50" aria-label="Opciones del producto" title="Opciones del producto">
@@ -56,7 +55,7 @@ export default function ProductoItem({ producto, onDelete, onEdit }: {
               <circle cx="19" cy="12" r="1.5" />
             </svg>
           </summary>
-          <div className="superficie absolute right-0 top-full z-20 w-32 p-1 shadow-md">
+          <div className="superficie absolute right-0 bottom-full z-20 w-32 p-1 shadow-md">
             <button type="button" className="block min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium text-slate-800 hover:bg-slate-100"
               onClick={evento => {
                 evento.currentTarget.closest('details')?.removeAttribute('open')
@@ -74,16 +73,16 @@ export default function ProductoItem({ producto, onDelete, onEdit }: {
           </div>
         </details>
       </div>
-      <div className="col-span-2 flex min-w-0 items-center gap-3 whitespace-nowrap text-sm">
+      <div className="col-start-1 row-start-2 my-2 flex min-w-0 items-center gap-2 whitespace-nowrap text-sm">
         {producto.categoria && (
-          <span className="font-medium text-slate-800">{producto.categoria}</span>
+          <span className="text-slate-600">{producto.categoria}</span>
         )}
         {producto.presentacion && (
-          <span className={`text-slate-600 ${producto.categoria ? 'border-l border-slate-200 pl-3' : ''}`}>
+          <span className={`text-slate-600 ${producto.categoria ? 'border-l border-slate-200 pl-2' : ''}`}>
             {producto.presentacion}
           </span>
         )}
-        <span className={`ml-auto shrink-0 font-medium tabular-nums ${colorStock}`}
+        <span className={`shrink-0 font-medium tabular-nums ${colorStock}`}
           aria-label={producto.stock > 0 && producto.stock <= 5 ? `Stock bajo: ${producto.stock}` : undefined}>
           {producto.stock === 0 ? 'Sin stock' : `Stock: ${producto.stock}`}
         </span>
