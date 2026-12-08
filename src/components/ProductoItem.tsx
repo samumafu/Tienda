@@ -11,7 +11,7 @@ export default function ProductoItem({ producto, onDelete, onEdit }: {
 }) {
   const menuRef = useRef<HTMLDetailsElement>(null)
   const [menuAbierto, setMenuAbierto] = useState(false)
-  const colorStock = producto.stock === 0 ? 'text-red-800' : 'text-emerald-800'
+  const colorStock = producto.stock === 0 ? 'border-red-200 bg-red-50 text-red-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'
 
   useEffect(() => {
     if (!menuAbierto) return
@@ -82,7 +82,7 @@ export default function ProductoItem({ producto, onDelete, onEdit }: {
             {producto.presentacion}
           </span>
         )}
-        <span className={`shrink-0 font-medium tabular-nums ${colorStock}`}
+        <span className={`shrink-0 rounded-full border px-1.5 py-0.5 font-medium tabular-nums ${colorStock}`}
           aria-label={producto.stock > 0 && producto.stock <= 5 ? `Stock bajo: ${producto.stock}` : undefined}>
           {producto.stock === 0 ? 'Sin stock' : `Stock: ${producto.stock}`}
         </span>
