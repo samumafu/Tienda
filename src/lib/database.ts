@@ -1,284 +1,297 @@
-import { redis } from './redis'
-import { Producto, Venta, Fiado, Fiador } from './types'
+import { decodificar, redis, transaccionRedis, type TransaccionRedis } from './redis'
+import type { DatosProducto, Fiado, Fiador, Producto, Venta } from './types'
 
-const PRODUCTOS_KEY = 'productos'
-const CONTADOR_ID_KEY = 'contador_id'
-const VENTAS_KEY = 'ventas'
-const FIADOS_KEY = 'fiados'
-const FIADORES_KEY = 'fiadores'
+const PRODUCTOS = 'productos:v2'
+const VENTAS = 'ventas:v2'
+const FIADOS = 'fiados:v2'
+const FIADORES = 'fiadores:v2'
+const REGISTROS = 'registros:v2'
+const CONTADOR = 'contador_id'
+const MIGRACION = 'tienda:migracion:v2'
 
-// Obtener todos los productos
+type ResultadoProducto =
+  | { ok: true; producto: Producto }
+  | { ok: false; error: string; status: 400 | 404 | 409 }
+
+function contadorNumerico(valor: string | null): number {
+  const numero = Number(valor ?? 0)
+  if (!Number.isSafeInteger(numero) || numero < 0) throw new Error('Contador de productos inválido')
+  return numero
+}
+
+function arregloAnterior<T>(valor: string | null, llave: string): T[] {
+  if (valor === null) return []
+  const datos = decodificar<T[]>(valor)
+  if (!Array.isArray(datos)) throw new Error(`Se esperaba un arreglo en Redis para ${llave}`)
+  return datos
+}
+
+function copiarHash<T extends { id: string }>(tx: TransaccionRedis, llave: string, registros: T[]) {
+  const ids = new Set<string>()
+  for (const registro of registros) {
+    if (typeof registro.id !== 'string' || !registro.id || ids.has(registro.id)) {
+      throw new Error(`Hay IDs ausentes o repetidos en el respaldo de ${llave}`)
+    }
+    ids.add(registro.id)
+    tx.hset(llave, registro.id, registro)
+  }
+}
+
+let migracion: Promise<void> | undefined
+
+// La primera operación de datos espera la migración, también en cada instancia de Vercel.
+export function inicializarBaseDatos(): Promise<void> {
+  migracion ??= transaccionRedis(async tx => {
+    if (await tx.get(MIGRACION) === '1') return
+    const [productos, ventas, fiados, fiadores, contador] = await Promise.all([
+      tx.get('productos').then(dato => arregloAnterior<Producto>(dato, 'productos')),
+      tx.get('ventas').then(dato => arregloAnterior<Venta>(dato, 'ventas')),
+      tx.get('fiados').then(dato => arregloAnterior<Fiado>(dato, 'fiados')),
+      tx.get('fiadores').then(dato => arregloAnterior<Fiador>(dato, 'fiadores')),
+      tx.get(CONTADOR)
+    ])
+    copiarHash(tx, PRODUCTOS, productos)
+    copiarHash(tx, FIADOS, fiados)
+    copiarHash(tx, FIADORES, fiadores)
+    for (const venta of ventas) {
+      tx.rpush(VENTAS, venta)
+      tx.hset(REGISTROS, `venta:${venta.id}`, true)
+    }
+    for (const fiado of fiados) tx.hset(REGISTROS, `fiado:${fiado.id}`, true)
+
+    const maxId = productos.reduce((max, p) => {
+      const id = Number(p.id)
+      return Number.isSafeInteger(id) ? Math.max(max, id) : max
+    }, contadorNumerico(contador))
+    if (String(maxId) !== contador) tx.set(CONTADOR, String(maxId))
+    tx.set(MIGRACION, '1')
+  }).catch(error => {
+    migracion = undefined
+    throw error
+  })
+  return migracion
+}
+
+async function operar<T>(accion: string, respaldo: T, operacion: () => Promise<T>): Promise<T> {
+  try {
+    await inicializarBaseDatos()
+    return await operacion()
+  } catch (error) {
+    console.error(`Error al ${accion}:`, error)
+    return respaldo
+  }
+}
+
+async function leerHash<T>(llave: string): Promise<T[]> {
+  const registros = await redis.hgetall(llave)
+  return Object.values(registros).map(decodificar<T>)
+}
+
+function ordenarProductos(productos: Producto[]): Producto[] {
+  return productos.sort((a, b) => a.id.localeCompare(b.id, 'es', { numeric: true }))
+}
+
 export async function obtenerProductos(): Promise<Producto[]> {
-  try {
-    const productos = await redis.get<Producto[]>(PRODUCTOS_KEY)
-    return productos || []
-  } catch (error) {
-    console.error('Error al obtener productos:', error)
-    return []
-  }
+  return operar('obtener productos', [], async () => ordenarProductos(await leerHash<Producto>(PRODUCTOS)))
 }
 
-// Obtener el siguiente ID disponibles
 export async function obtenerSiguienteId(): Promise<number> {
-  try {
-    const contador = await redis.get<number>(CONTADOR_ID_KEY)
-    return contador || 1
-  } catch (error) {
-    console.error('Error al obtener contador ID:', error)
-    return 1
-  }
+  return operar('obtener contador ID', 1, async () => contadorNumerico(await redis.get(CONTADOR)) + 1)
 }
 
-// Incrementar el contador de ID
 export async function incrementarContadorId(): Promise<number> {
-  try {
-    const nuevoId = await redis.incr(CONTADOR_ID_KEY)
-    return nuevoId
-  } catch (error) {
-    console.error('Error al incrementar contador ID:', error)
-    // Si falla, obtener el siguiente ID manualmente
-    const productos = await obtenerProductos()
-    const maxId = productos.reduce((max, p) => Math.max(max, parseInt(p.id) || 0), 0)
-    const nuevoId = maxId + 1
-    await redis.set(CONTADOR_ID_KEY, nuevoId + 1)
-    return nuevoId
-  }
+  await inicializarBaseDatos()
+  return redis.incr(CONTADOR)
 }
 
-// Guardar un producto (crear o actualizar)
-export async function guardarProducto(producto: Producto): Promise<boolean> {
-  try {
-    const productos = await obtenerProductos()
-    const indiceExistente = productos.findIndex(p => p.id === producto.id)
-    
-    if (indiceExistente >= 0) {
-      // Actualizar producto existente
-      productos[indiceExistente] = producto
-    } else {
-      // Agregar nuevo producto
-      productos.push(producto)
-    }
-    
-    await redis.set(PRODUCTOS_KEY, productos)
-    return true
-  } catch (error) {
-    console.error('Error al guardar producto:', error)
-    return false
+export async function guardarProducto(datos: DatosProducto): Promise<ResultadoProducto> {
+  const { id, stockAnterior, codigo, quitarCodigo, stock, nombre, descripcion, precio, categoria } = datos
+  if (codigo !== undefined && (typeof codigo !== 'string' || !/^\d+$/.test(codigo))) {
+    return { ok: false, error: 'El código de barras debe contener solo dígitos.', status: 400 }
   }
-}
-
-// Eliminar un producto
-export async function eliminarProducto(id: string): Promise<boolean> {
-  try {
-    const productos = await obtenerProductos()
-    const productosFiltrados = productos.filter(p => p.id !== id)
-    
-    await redis.set(PRODUCTOS_KEY, productosFiltrados)
-    return true
-  } catch (error) {
-    console.error('Error al eliminar producto:', error)
-    return false
+  if (!Number.isSafeInteger(stock) || stock < 0) {
+    return { ok: false, error: 'El stock debe ser un número entero mayor o igual a cero.', status: 400 }
   }
-}
 
-// Buscar productos
-export async function buscarProductos(termino: string): Promise<Producto[]> {
-  try {
-    const productos = await obtenerProductos()
-    const terminoLower = termino.toLowerCase()
-    
-    return productos.filter(p =>
-      p.nombre.toLowerCase().includes(terminoLower) ||
-      p.id.toLowerCase().includes(terminoLower) ||
-      p.precio.toString().includes(termino) ||
-      (p.descripcion && p.descripcion.toLowerCase().includes(terminoLower))
-    )
-  } catch (error) {
-    console.error('Error al buscar productos:', error)
-    return []
-  }
-}
-
-// Inicializar la base de datos (establecer contador si no existe)
-export async function inicializarBaseDatos(): Promise<void> {
-  try {
-    const contador = await redis.get(CONTADOR_ID_KEY)
-    if (contador === null) {
-      await redis.set(CONTADOR_ID_KEY, 1)
+  await inicializarBaseDatos()
+  return transaccionRedis<ResultadoProducto>(async tx => {
+    const actual = id ? await tx.hget<Producto>(PRODUCTOS, id) : null
+    if (stockAnterior !== undefined && !actual) {
+      return { ok: false, error: 'El producto ya no existe.', status: 404 }
     }
-    
-    const productos = await redis.get(PRODUCTOS_KEY)
-    if (productos === null) {
-      await redis.set(PRODUCTOS_KEY, [])
+    if (actual && stockAnterior !== undefined && stock !== stockAnterior && actual.stock !== stockAnterior) {
+      return { ok: false, error: 'El stock cambió. Vuelve a abrir el producto antes de ajustarlo.', status: 409 }
     }
-    const ventas = await redis.get(VENTAS_KEY)
-    if (ventas === null) {
-      await redis.set(VENTAS_KEY, [])
-    }
-    const fiados = await redis.get(FIADOS_KEY)
-    if (fiados === null) {
-      await redis.set(FIADOS_KEY, [])
-    }
-    const fiadores = await redis.get(FIADORES_KEY)
-    if (fiadores === null) {
-      await redis.set(FIADORES_KEY, [])
-    }
-  } catch (error) {
-    console.error('Error al inicializar base de datos:', error)
-  }
-}
-
-// Registrar una venta y restar stock
-export async function registrarVenta(venta: Venta): Promise<boolean> {
-  try {
-    const productos = await obtenerProductos()
-    for (const item of venta.items) {
-      const idx = productos.findIndex(p => p.id === item.idProducto)
-      if (idx >= 0) {
-        const nuevoStock = Math.max(0, (productos[idx].stock || 0) - item.cantidad)
-        productos[idx] = { ...productos[idx], stock: nuevoStock }
+    if (codigo !== undefined) {
+      const productos = await tx.hgetall<Producto>(PRODUCTOS)
+      if (productos.some(p => p.codigo === codigo && p.id !== actual?.id)) {
+        return { ok: false, error: 'El código de barras ya está asignado a otro producto.', status: 409 }
       }
     }
-    await redis.set(PRODUCTOS_KEY, productos)
-    const ventas = await redis.get<Venta[]>(VENTAS_KEY) || []
-    await redis.set(VENTAS_KEY, [...ventas, venta])
+
+    let idProducto = actual?.id
+    if (!idProducto) {
+      const contador = contadorNumerico(await tx.get(CONTADOR))
+      if (contador === Number.MAX_SAFE_INTEGER) throw new Error('Contador de productos agotado')
+      idProducto = String(contador + 1)
+      tx.incr(CONTADOR)
+    }
+    const producto: Producto = {
+      id: idProducto,
+      nombre,
+      descripcion,
+      precio,
+      stock: actual && stock === stockAnterior ? actual.stock : stock,
+      categoria,
+      codigo: codigo ?? (quitarCodigo ? undefined : actual?.codigo)
+    }
+    tx.hset(PRODUCTOS, idProducto, producto)
+    return { ok: true, producto }
+  })
+}
+
+export async function eliminarProducto(id: string): Promise<boolean> {
+  return operar('eliminar producto', false, async () => {
+    await redis.hdel(PRODUCTOS, id)
     return true
-  } catch (error) {
-    console.error('Error al registrar venta:', error)
-    return false
+  })
+}
+
+export async function buscarProductos(termino: string): Promise<Producto[]> {
+  const productos = await obtenerProductos()
+  const texto = termino.toLowerCase()
+  return productos.filter(p =>
+    p.nombre.toLowerCase().includes(texto) ||
+    p.id.toLowerCase().includes(texto) ||
+    p.precio.toString().includes(termino) ||
+    p.codigo?.includes(termino) ||
+    p.descripcion?.toLowerCase().includes(texto)
+  )
+}
+
+async function descontarStock(tx: TransaccionRedis, items: { idProducto?: string; cantidad: number }[]) {
+  const cantidades = new Map<string, number>()
+  for (const { idProducto, cantidad } of items) {
+    if (!Number.isSafeInteger(cantidad) || cantidad <= 0) throw new Error('Cantidad de producto inválida')
+    if (idProducto) cantidades.set(idProducto, (cantidades.get(idProducto) ?? 0) + cantidad)
   }
+  await Promise.all(Array.from(cantidades, async ([id, cantidad]) => {
+    const producto = await tx.hget<Producto>(PRODUCTOS, id)
+    if (producto) {
+      tx.hset(PRODUCTOS, id, { ...producto, stock: Math.max(0, (producto.stock || 0) - cantidad) })
+    }
+  }))
+}
+
+export async function registrarVenta(venta: Venta): Promise<boolean> {
+  return operar('registrar venta', false, () => transaccionRedis(async tx => {
+    const registro = `venta:${venta.id}`
+    if (await tx.hget<boolean>(REGISTROS, registro)) return true
+    await descontarStock(tx, venta.items)
+    tx.rpush(VENTAS, venta)
+    tx.hset(REGISTROS, registro, true)
+    return true
+  }))
 }
 
 export async function obtenerVentas(): Promise<Venta[]> {
-  try {
-    const ventas = await redis.get<Venta[]>(VENTAS_KEY)
-    return ventas || []
-  } catch (error) {
-    console.error('Error al obtener ventas:', error)
-    return []
-  }
+  return operar('obtener ventas', [], async () => (await redis.lrange(VENTAS, 0, -1)).map(decodificar<Venta>))
 }
 
-// Guardar un fiado (resta stock y registra deuda)
 export async function guardarFiado(fiado: Fiado): Promise<boolean> {
-  try {
-    const productos = await obtenerProductos()
-    for (const item of fiado.productos) {
-      const prod = productos.find(p => p.nombre === item.producto)
-      if (prod) {
-        prod.stock = Math.max(0, (prod.stock || 0) - item.cantidad)
-      }
+  return operar('guardar fiado', false, () => transaccionRedis(async tx => {
+    const registro = `fiado:${fiado.id}`
+    if (await tx.hget<boolean>(REGISTROS, registro)) return true
+    if (fiado.fiadorId && !await tx.hget<Fiador>(FIADORES, fiado.fiadorId)) return false
+
+    let productos = fiado.productos
+    if (productos.some(p => !p.idProducto)) {
+      const catalogo = ordenarProductos(await tx.hgetall<Producto>(PRODUCTOS))
+      productos = productos.map(p => {
+        if (p.idProducto) return p
+        return { ...p, idProducto: catalogo.find(prod => prod.nombre === p.producto)?.id }
+      })
     }
-    await redis.set(PRODUCTOS_KEY, productos)
-    const fiados = await redis.get<Fiado[]>(FIADOS_KEY) || []
-    await redis.set(FIADOS_KEY, [...fiados, fiado])
+    await descontarStock(tx, productos)
+    tx.hset(FIADOS, fiado.id, { ...fiado, productos })
+    tx.hset(REGISTROS, registro, true)
     return true
-  } catch (error) {
-    console.error('Error al guardar fiado:', error)
-    return false
-  }
+  }))
 }
 
 export async function obtenerFiados(): Promise<Fiado[]> {
-  try {
-    const fiados = await redis.get<Fiado[]>(FIADOS_KEY)
-    return fiados || []
-  } catch (error) {
-    console.error('Error al obtener fiados:', error)
-    return []
-  }
+  return operar('obtener fiados', [], () => leerHash<Fiado>(FIADOS))
 }
 
 export async function obtenerFiadores(): Promise<Fiador[]> {
-  try {
-    const fiadores = await redis.get<Fiador[]>(FIADORES_KEY)
-    return fiadores || []
-  } catch (error) {
-    console.error('Error al obtener fiadores:', error)
-    return []
-  }
+  return operar('obtener fiadores', [], () => leerHash<Fiador>(FIADORES))
 }
 
 export async function crearFiador(fiador: Fiador): Promise<Fiador | null> {
-  try {
-    const fiadores = await obtenerFiadores()
-    const existe = fiadores.find(f => f.nombre.toLowerCase() === fiador.nombre.toLowerCase())
+  return operar<Fiador | null>('crear fiador', null, () => transaccionRedis(async tx => {
+    const fiadores = await tx.hgetall<Fiador>(FIADORES)
+    const existe = fiadores.find(f => f.id === fiador.id || f.nombre.toLowerCase() === fiador.nombre.toLowerCase())
     if (existe) return existe
-    const nuevo = { ...fiador }
-    await redis.set(FIADORES_KEY, [...fiadores, nuevo])
-    return nuevo
-  } catch (error) {
-    console.error('Error al crear fiador:', error)
-    return null
-  }
+    tx.hset(FIADORES, fiador.id, fiador)
+    return fiador
+  }))
 }
 
 export async function actualizarFiador(id: string, cambios: Partial<Fiador>): Promise<Fiador | null> {
-  try {
-    const fiadores = await obtenerFiadores()
-    const idx = fiadores.findIndex(f => f.id === id)
-    if (idx < 0) return null
-    const actualizado = { ...fiadores[idx], ...cambios }
-    fiadores[idx] = actualizado
-    await redis.set(FIADORES_KEY, fiadores)
+  return operar<Fiador | null>('actualizar fiador', null, () => transaccionRedis(async tx => {
+    const actual = await tx.hget<Fiador>(FIADORES, id)
+    if (!actual) return null
+    const actualizado = { ...actual, ...cambios, id }
+    tx.hset(FIADORES, id, actualizado)
     return actualizado
-  } catch (error) {
-    console.error('Error al actualizar fiador:', error)
-    return null
-  }
+  }))
 }
 
 export async function eliminarFiador(id: string): Promise<{ ok: boolean; reason?: string }> {
-  try {
-    const fiados = await obtenerFiados()
-    const tieneDeudas = fiados.some(f => f.fiadorId === id)
-    if (tieneDeudas) {
-      return { ok: false, reason: 'fiador_with_debts' }
-    }
-    const fiadores = await obtenerFiadores()
-    const restantes = fiadores.filter(f => f.id !== id)
-    await redis.set(FIADORES_KEY, restantes)
+  return operar<{ ok: boolean; reason?: string }>('eliminar fiador', { ok: false }, () => transaccionRedis(async tx => {
+    const fiados = await tx.hgetall<Fiado>(FIADOS)
+    if (fiados.some(f => f.fiadorId === id)) return { ok: false, reason: 'fiador_with_debts' }
+    tx.hdel(FIADORES, id)
     return { ok: true }
-  } catch (error) {
-    console.error('Error al eliminar fiador:', error)
-    return { ok: false }
-  }
+  }))
 }
 
 export async function registrarAbono(fiadoId: string, monto: number): Promise<boolean> {
-  try {
-    const fiados = await obtenerFiados()
-    const idx = fiados.findIndex(f => f.id === fiadoId)
-    if (idx < 0) return false
-    // distribuir abono al primer producto con pendiente
+  return operar('registrar abono', false, () => transaccionRedis(async tx => {
+    const fiado = await tx.hget<Fiado>(FIADOS, fiadoId)
+    if (!fiado) return false
     let restante = monto
-    fiados[idx].productos = fiados[idx].productos.map(p => {
-      const subtotal = p.cantidad * p.valorUnitario
-      const pendiente = subtotal - (p.abonado || 0)
+    const productos = fiado.productos.map(p => {
+      const pendiente = p.cantidad * p.valorUnitario - (p.abonado || 0)
       if (restante <= 0 || pendiente <= 0) return p
       const pago = Math.min(restante, pendiente)
       restante -= pago
       return { ...p, abonado: (p.abonado || 0) + pago }
     })
-    await redis.set(FIADOS_KEY, fiados)
+    tx.hset(FIADOS, fiadoId, { ...fiado, productos })
     return true
-  } catch (error) {
-    console.error('Error al registrar abono:', error)
-    return false
-  }
+  }))
 }
 
-export async function actualizarFiadoPorId(id: string, cambios: Partial<Fiado>): Promise<boolean> {
-  try {
-    const fiados = await obtenerFiados()
-    const idx = fiados.findIndex(f => f.id === id)
-    if (idx < 0) return false
-    const actualizado = { ...fiados[idx], ...cambios }
-    fiados[idx] = actualizado
-    await redis.set(FIADOS_KEY, fiados)
+export async function actualizarFiadoPorId(
+  id: string, cambios: Partial<Fiado>, productosAnteriores?: Fiado['productos']
+): Promise<boolean> {
+  return operar('actualizar fiado', false, () => transaccionRedis(async tx => {
+    const actual = await tx.hget<Fiado>(FIADOS, id)
+    if (!actual) return false
+    if (productosAnteriores && JSON.stringify(actual.productos) !== JSON.stringify(productosAnteriores)) {
+      return false
+    }
+    if (cambios.fiadorId && cambios.fiadorId !== actual.fiadorId &&
+      !await tx.hget<Fiador>(FIADORES, cambios.fiadorId)) return false
+    tx.hset(FIADOS, id, { ...actual, ...cambios, id })
     return true
-  } catch (error) {
-    console.error('Error al actualizar fiado:', error)
-    return false
-  }
+  }))
+}
+
+export async function eliminarFiado(id: string): Promise<boolean> {
+  return operar('eliminar fiado', false, async () => {
+    await redis.hdel(FIADOS, id)
+    return true
+  })
 }

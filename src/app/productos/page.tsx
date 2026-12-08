@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState, useRef } from 'react'
-import { Producto, Categoria, ItemVenta, Venta, Fiado, Fiador } from '@/lib/types'
+import { CATEGORIAS, type Categoria, type DatosProducto, type Fiado, type Fiador, type ItemVenta, type Producto, type Venta } from '@/lib/types'
 import { fuzzyIncludes } from '@/lib/search'
 import ProductoForm from '@/components/ProductoForm'
 import ProductoItem from '@/components/ProductoItem'
@@ -10,22 +10,13 @@ async function apiObtenerProductos(): Promise<Producto[]> {
   return res.json()
 }
 
-async function apiObtenerSiguienteId(): Promise<number> {
-  const res = await fetch('/api/contador', { cache: 'no-store' })
-  const data = await res.json()
-  return data.id
-}
-
-async function apiIncrementarContador(): Promise<number> {
-  const res = await fetch('/api/contador/increment', { method: 'POST' })
-  const data = await res.json()
-  return data.id
-}
-
-async function apiGuardarProducto(producto: Producto): Promise<boolean> {
-  const res = await fetch('/api/productos', { method: 'POST', body: JSON.stringify(producto) })
-  const data = await res.json()
-  return data.ok
+async function apiGuardarProducto(datos: DatosProducto): Promise<Producto> {
+  const res = await fetch('/api/productos', { method: 'POST', body: JSON.stringify(datos) })
+  const data = await res.json() as { ok: boolean; producto?: Producto; error?: string }
+  if (!res.ok || !data.ok || !data.producto) {
+    throw new Error(data.error || 'Error al guardar el producto. Inténtalo de nuevo.')
+  }
+  return data.producto
 }
 
 async function apiEliminarProducto(id: string): Promise<boolean> {
@@ -55,7 +46,6 @@ export default function ProductosPage() {
   const [productos, setProductos] = useState<Producto[]>([])
   const [editando, setEditando] = useState<Producto | null>(null)
   const [busqueda, setBusqueda] = useState('')
-  const [siguienteId, setSiguienteId] = useState(1)
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
   const [showCategorias, setShowCategorias] = useState(false)
@@ -70,15 +60,11 @@ export default function ProductosPage() {
   const [fiadorSeleccionado, setFiadorSeleccionado] = useState<string>('')
   const [nuevoFiadorNombre, setNuevoFiadorNombre] = useState('')
 
-  const todasCategorias: Categoria[] = ['Dulces', 'Whisky', 'Cerveza', 'Tequila', 'Otros']
-
   useEffect(() => {
     const cargarDatos = async () => {
       try {
         const productosDB = await apiObtenerProductos()
-        const siguienteIdDB = await apiObtenerSiguienteId()
         setProductos(productosDB)
-        setSiguienteId(siguienteIdDB)
         const fiadoresDB = await apiObtenerFiadores()
         setFiadores(fiadoresDB)
 
@@ -104,31 +90,19 @@ export default function ProductosPage() {
     return () => clearInterval(interval)
   }, [])
 
-  const agregarOActualizar = async (producto: Producto) => {
+  const agregarOActualizar = async (datos: DatosProducto): Promise<boolean> => {
     setGuardando(true)
     try {
-      const esNuevo = !productos.find(p => p.id === producto.id)
-      if (esNuevo) {
-        producto.id = siguienteId.toString()
-        const nuevoId = await apiIncrementarContador()
-        setSiguienteId(nuevoId)
-      }
-      const exito = await apiGuardarProducto(producto)
-      if (exito) {
-        setProductos(prev => {
-          const existe = prev.find(p => p.id === producto.id)
-          if (existe) {
-            return prev.map(p => p.id === producto.id ? producto : p)
-          }
-          return [...prev, producto]
-        })
-        setEditando(null)
-      } else {
-        alert('Error al guardar el producto. Inténtalo de nuevo.')
-      }
+      const producto = await apiGuardarProducto(datos)
+      setProductos(prev => prev.some(p => p.id === producto.id)
+        ? prev.map(p => p.id === producto.id ? producto : p)
+        : [...prev, producto])
+      setEditando(null)
+      return true
     } catch (error) {
       console.error('Error al guardar producto:', error)
-      alert('Error al guardar el producto. Inténtalo de nuevo.')
+      alert(error instanceof Error ? error.message : 'Error al guardar el producto. Inténtalo de nuevo.')
+      return false
     } finally {
       setGuardando(false)
     }
@@ -165,6 +139,7 @@ export default function ProductosPage() {
       fuzzyIncludes(busqueda, p.nombre) ||
       fuzzyIncludes(busqueda, p.id) ||
       fuzzyIncludes(busqueda, p.precio.toString()) ||
+      p.codigo?.includes(busqueda.trim()) ||
       (p.descripcion && fuzzyIncludes(busqueda, p.descripcion))
     const coincideCategoria = categoriasActivas.length === 0 || (p.categoria ? categoriasActivas.includes(p.categoria) : categoriasActivas.includes('Otros'))
     return coincideTexto && coincideCategoria
@@ -230,7 +205,14 @@ export default function ProductosPage() {
     const fiado: Fiado = {
       id: crypto.randomUUID(),
       nombre: fiadores.find(f => f.id === fiadorId)?.nombre || nuevoFiadorNombre.trim(),
-      productos: [{ producto: fiarProducto.nombre, cantidad: fiarCantidad, valorUnitario: fiarProducto.precio, fecha: new Date().toISOString(), abonado: fiarAbonado }],
+      productos: [{
+        idProducto: fiarProducto.id,
+        producto: fiarProducto.nombre,
+        cantidad: fiarCantidad,
+        valorUnitario: fiarProducto.precio,
+        fecha: new Date().toISOString(),
+        abonado: fiarAbonado
+      }],
       fiadorId
     }
     const res = await fetch('/api/fiados', { method: 'POST', body: JSON.stringify(fiado) })
@@ -282,7 +264,6 @@ export default function ProductosPage() {
         <ProductoForm 
           onSave={agregarOActualizar} 
           productoEditando={editando} 
-          siguienteId={siguienteId}
           guardando={guardando}
         />
       )}
@@ -293,7 +274,7 @@ export default function ProductosPage() {
             ref={inputRef}
             type="text"
             className="w-full px-4 py-3 pl-10 rounded-2xl border border-gray-200 bg-white/70 backdrop-blur focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="Buscar por nombre, ID, precio o descripción"
+            placeholder="Buscar producto o código de barras"
             value={busqueda}
             onFocus={() => setShowCategorias(true)}
             onBlur={() => setTimeout(() => setShowCategorias(false), 200)}
@@ -314,11 +295,11 @@ export default function ProductosPage() {
         </div>
         {showCategorias && (
           <div className="flex flex-wrap gap-2 mt-3">
-            {todasCategorias.map(cat => (
+            {CATEGORIAS.map(cat => (
               <button
                 key={cat}
                 onMouseDown={() => toggleCategoria(cat)}
-                className={`${categoriasActivas.includes(cat) ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700'} px-3 py-1.5 text-sm rounded-full border border-blue-200`}
+                className={`${categoriasActivas.includes(cat) ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700'} min-h-11 px-3 py-1.5 text-sm rounded-full border border-blue-200`}
               >
                 {cat}
               </button>

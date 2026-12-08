@@ -88,13 +88,18 @@ export default function FiadosPage() {
 
   async function guardarEdicionFiado() {
     if (!editingFiado) return
-    const res = await fetch(`/api/fiados/${editingFiado.id}`, { method: 'PATCH', body: JSON.stringify({ productos: editProductos }) })
+    const res = await fetch(`/api/fiados/${editingFiado.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ productos: editProductos, productosAnteriores: editingFiado.productos })
+    })
     const data = await res.json()
     if (data.ok) {
       const f = await apiObtenerFiados()
       setFiados(f)
       setEditingFiado(null)
       setEditProductos([])
+    } else {
+      alert('No se pudo guardar el fiado. Vuelve a abrirlo para revisar los cambios recientes.')
     }
   }
 

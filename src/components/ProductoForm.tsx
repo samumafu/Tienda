@@ -1,32 +1,33 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { Producto } from '@/lib/types'
+import { CATEGORIAS, type DatosProducto, type Producto } from '@/lib/types'
+
+const FORMULARIO_VACIO: Omit<Producto, 'id'> = {
+  nombre: '', descripcion: '', precio: 0, stock: 0, categoria: 'Otros', codigo: ''
+}
 
 export default function ProductoForm({
   onSave,
   productoEditando,
-  siguienteId,
   guardando = false
 }: {
-  onSave: (producto: Producto) => void
+  onSave: (datos: DatosProducto) => Promise<boolean>
   productoEditando?: Producto | null
-  siguienteId: number
   guardando?: boolean
 }) {
-  const [form, setForm] = useState<Omit<Producto, 'id'>>({
-    nombre: '', descripcion: '', precio: 0, stock: 0, categoria: 'Otros'
-  })
+  const [form, setForm] = useState(FORMULARIO_VACIO)
 
   useEffect(() => {
-    if (productoEditando) {
-      setForm({
+    setForm(productoEditando
+      ? {
         nombre: productoEditando.nombre,
         descripcion: productoEditando.descripcion,
         precio: productoEditando.precio,
         stock: productoEditando.stock,
-        categoria: productoEditando.categoria || 'Otros'
-      })
-    }
+        categoria: productoEditando.categoria || 'Otros',
+        codigo: productoEditando.codigo ?? ''
+      }
+      : FORMULARIO_VACIO)
   }, [productoEditando])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -38,28 +39,21 @@ export default function ProductoForm({
     }
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (guardando) return // Evitar envíos múltiples
-    
-      const producto: Producto = {
-        id: productoEditando?.id || siguienteId.toString(),
-        nombre: form.nombre,
-        descripcion: form.descripcion,
-        precio: Number(form.precio),
-        stock: Number(form.stock),
-        categoria: form.categoria
-      }
-    onSave(producto)
-    
-    // Solo limpiar el formulario si no estamos editando
-    if (!productoEditando) {
-      setForm({ nombre: '', descripcion: '', precio: 0, stock: 0, categoria: 'Otros' })
-    }
+    if (guardando) return
+    const ok = await onSave({
+      ...form,
+      id: productoEditando?.id,
+      stockAnterior: productoEditando?.stock,
+      codigo: form.codigo && form.codigo !== productoEditando?.codigo ? form.codigo : undefined,
+      quitarCodigo: Boolean(productoEditando?.codigo && !form.codigo)
+    })
+    if (ok) setForm(FORMULARIO_VACIO)
   }
 
   const limpiarFormulario = () => {
-    setForm({ nombre: '', descripcion: '', precio: 0, stock: 0, categoria: 'Otros' })
+    setForm(FORMULARIO_VACIO)
   }
 
   return (
@@ -80,7 +74,6 @@ export default function ProductoForm({
             </div>
             <div>
               <h2 className="text-lg font-semibold">{productoEditando ? 'Editar Producto' : 'Nuevo Producto'}</h2>
-              <p className="text-gray-500 text-sm">{productoEditando ? 'Modifica los datos del producto' : `ID: ${siguienteId}`}</p>
             </div>
           </div>
           {productoEditando && (
@@ -132,6 +125,7 @@ export default function ProductoForm({
                 value={form.stock}
                 onChange={handleChange}
                 type="number"
+                inputMode="numeric"
                 min="0"
                 placeholder="0"
                 required
@@ -159,11 +153,7 @@ export default function ProductoForm({
               disabled={guardando}
               className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors disabled:bg-gray-100"
             >
-              <option value="Dulces">Dulces</option>
-              <option value="Whisky">Whisky</option>
-              <option value="Cerveza">Cerveza</option>
-              <option value="Tequila">Tequila</option>
-              <option value="Otros">Otros</option>
+              {CATEGORIAS.map(categoria => <option key={categoria} value={categoria}>{categoria}</option>)}
             </select>
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -172,6 +162,19 @@ export default function ProductoForm({
             </div>
           </div>
         </div>
+
+        <label className="block space-y-2 text-sm font-medium text-gray-700">
+          <span>Código de barras (opcional)</span>
+          <input
+            name="codigo"
+            value={form.codigo ?? ''}
+            onChange={handleChange}
+            inputMode="numeric"
+            pattern="[0-9]+"
+            disabled={guardando}
+            className="w-full min-h-11 px-4 py-3 border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
+          />
+        </label>
         </div>
 
         {/* Precio */}
@@ -185,6 +188,7 @@ export default function ProductoForm({
               value={form.precio}
               onChange={handleChange}
               type="number"
+              inputMode="numeric"
               step="0.01"
               min="0"
               placeholder="0.00"
