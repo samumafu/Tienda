@@ -194,7 +194,7 @@ export default function VenderPage() {
       setFiar(false)
       setAdvertencia(null)
       const mensaje = fiado ? 'Fiado registrado.' : 'Venta registrada.'
-      const accion = { etiqueta: 'Descargar recibo', ejecutar: descargar }
+      const accion = { etiqueta: 'Descargar recibo', ejecutar: descargar, duracionMs: fiado ? undefined : 3000 }
       function descargar() {
         try {
           if (fiado) exportarFiadoPDF(fiado)

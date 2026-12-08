@@ -38,7 +38,7 @@ export function DialogoVenta({ titulo, onCerrar, children }: {
   )
 }
 
-type AccionAviso = { etiqueta: string; ejecutar: () => void }
+type AccionAviso = { etiqueta: string; ejecutar: () => void; duracionMs?: number }
 export type Aviso = { texto: string; error: boolean; accion?: AccionAviso }
 
 export function useAvisoVenta() {
@@ -54,7 +54,8 @@ export function useAvisoVenta() {
   function avisar(texto: string, error = false, accion?: AccionAviso) {
     clearTimeout(temporizador.current)
     setAviso({ texto, error, accion })
-    if (!accion) temporizador.current = setTimeout(() => setAviso(null), error ? 5500 : 2400)
+    const duracion = accion ? accion.duracionMs : error ? 5500 : 2400
+    if (duracion !== undefined) temporizador.current = setTimeout(() => setAviso(null), duracion)
   }
 
   return { aviso, avisar, cerrarAviso }
@@ -69,7 +70,9 @@ export function AvisoVenta({ aviso, className = '', onCerrar }: { aviso: Aviso |
           {aviso.accion && (
             <div className="mt-2 flex flex-wrap gap-2">
               <button type="button" className={botonPrimario} onClick={aviso.accion.ejecutar}>{aviso.accion.etiqueta}</button>
-              {onCerrar && <button type="button" className={botonSecundario} onClick={onCerrar}>Cerrar aviso</button>}
+              {onCerrar && aviso.accion.duracionMs === undefined && (
+                <button type="button" className={botonSecundario} onClick={onCerrar}>Cerrar aviso</button>
+              )}
             </div>
           )}
         </div>
