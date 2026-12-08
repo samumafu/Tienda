@@ -142,15 +142,15 @@ export default function ImportarProductosPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 pb-8 font-sans text-slate-950">
+    <div className="pagina-app">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href="/productos" className="inline-flex min-h-11 items-center px-2 font-semibold text-blue-800">‹ Productos</Link>
         <a href="/productos/importar/plantilla" download="ejemplo-productos.csv" className={`${botonSecundario} inline-flex items-center`}>Descargar plantilla CSV</a>
       </div>
-      <h1 className="text-3xl font-semibold tracking-tight">Importar productos</h1>
+      <h1 className="titulo-pagina">Importar productos</h1>
 
       {resultado ? (
-        <section aria-labelledby="titulo-resultado" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
+        <section aria-labelledby="titulo-resultado" className="superficie space-y-4 p-4">
           <h2 id="titulo-resultado" className="text-xl font-semibold">Resultado de la importación</h2>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="status">
             <li className="rounded-lg bg-emerald-50 p-3"><strong className="block text-2xl">{resultado.creados}</strong> creados</li>
@@ -167,7 +167,7 @@ export default function ImportarProductosPage() {
         </section>
       ) : (
         <>
-          <section aria-label="Origen de los productos" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <section aria-label="Origen de los productos" className="superficie space-y-3 p-4">
             <label className={`${botonPrimario} relative inline-flex cursor-pointer items-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-700`}>
               {leyendo ? 'Leyendo archivo…' : 'Subir archivo CSV'}
               <input type="file" accept=".csv,text/csv" aria-label="Subir archivo CSV" className="absolute inset-0 size-full cursor-pointer opacity-0"

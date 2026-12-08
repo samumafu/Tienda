@@ -4,9 +4,10 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { apiObtenerProductos } from '@/lib/productos-api'
 import type { Producto } from '@/lib/types'
 
-export const botonPrimario = 'min-h-11 rounded-xl bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:opacity-50'
-export const botonSecundario = 'min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-50'
-export const campoVenta = 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-950 outline-offset-2 focus-visible:outline-2 focus-visible:outline-blue-700'
+export const botonPrimario = 'boton-primario'
+export const botonSecundario = 'boton-secundario'
+export const botonPeligro = 'boton-peligro'
+export const campoVenta = 'campo-venta'
 
 export const cop = new Intl.NumberFormat('es-CO', {
   style: 'currency', currency: 'COP', maximumFractionDigits: 0

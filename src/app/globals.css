@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f5f8fc;
+  --foreground: #172941;
 }
 
 @theme inline {
@@ -12,18 +12,59 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #070707;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  @apply bg-gray-100 text-gray-800;
+  @apply bg-background font-sans text-foreground;
 }
 
 body:has(dialog[open]) {
   overflow: hidden;
+}
+
+@layer components {
+  .pagina-app {
+    @apply mx-auto w-full max-w-3xl space-y-4 sm:space-y-5;
+  }
+
+  .titulo-pagina {
+    @apply text-2xl font-semibold tracking-tight sm:text-3xl;
+  }
+
+  .superficie {
+    @apply rounded-xl border border-slate-200 bg-white;
+  }
+
+  .estado-vacio {
+    @apply rounded-xl border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-600;
+  }
+
+  .boton-primario,
+  .boton-secundario,
+  .boton-peligro {
+    @apply min-h-11 min-w-11 rounded-xl px-4 py-2 font-semibold disabled:opacity-50;
+  }
+
+  .boton-primario {
+    @apply bg-blue-700 text-white hover:bg-blue-800;
+  }
+
+  .boton-secundario {
+    @apply border border-slate-300 bg-white text-slate-800 hover:bg-slate-100;
+  }
+
+  .boton-peligro {
+    @apply border border-red-200 bg-white text-red-800 hover:bg-red-50;
+  }
+
+  .campo-venta {
+    @apply min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-950 outline-offset-2 focus-visible:outline-2 focus-visible:outline-blue-700;
+  }
+
+  .control-cantidad {
+    @apply inline-flex items-center rounded-lg border border-slate-200 bg-slate-50;
+  }
+
+  .control-cantidad > button {
+    @apply min-h-11 min-w-11 rounded-lg text-lg font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-40;
+  }
 }
 

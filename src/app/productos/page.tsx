@@ -1,11 +1,11 @@
 'use client'
 import Link from 'next/link'
-import { useCallback, useEffect, useState, useRef } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { CATEGORIAS, type Categoria, type DatosProducto, type Fiado, type Fiador, type ItemVenta, type Producto, type Venta } from '@/lib/types'
 import { fuzzyIncludes } from '@/lib/search'
 import ProductoForm from '@/components/ProductoForm'
 import ProductoItem from '@/components/ProductoItem'
-import { AvisoVenta, useAvisoVenta } from '@/components/VentaUI'
+import { AvisoVenta, botonPrimario, botonSecundario, campoVenta, cop, DialogoVenta, useAvisoVenta } from '@/components/VentaUI'
 import { exportarVentaPDF, exportarFiadoPDF } from '@/lib/pdf'
 import { apiObtenerProductos, apiGuardarProducto } from '@/lib/productos-api'
 
@@ -41,7 +41,6 @@ export default function ProductosPage() {
   const [errorCarga, setErrorCarga] = useState(false)
   const [showCategorias, setShowCategorias] = useState(false)
   const [categoriasActivas, setCategoriasActivas] = useState<Categoria[]>([])
-  const inputRef = useRef<HTMLInputElement | null>(null)
   const [seleccionados, setSeleccionados] = useState<ItemVenta[]>([])
   const [fiadores, setFiadores] = useState<Fiador[]>([])
   const [fiarProducto, setFiarProducto] = useState<Producto | null>(null)
@@ -126,6 +125,7 @@ export default function ProductosPage() {
       }
       return [...prev, { idProducto: p.id, nombre: p.nombre, cantidad: 1, precioUnitario: p.precio }]
     })
+    avisar(`${p.nombre} en el carrito.`)
   }
 
   const actualizarCantidadSel = (idProducto: string, delta: number) => {
@@ -215,23 +215,22 @@ export default function ProductosPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto p-5 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Productos</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href="/vender/vincular" className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-3 font-medium text-slate-800">Vincular códigos</Link>
-          <Link href="/productos/importar" className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-3 font-medium text-slate-800">Importar CSV</Link>
-          <button
-            onClick={() => setFormulario({})}
-            className="min-h-11 px-3 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 flex items-center gap-2"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-            </svg>
-            <span>Agregar producto</span>
+    <div className="pagina-app">
+      <header className="space-y-3">
+        <h1 className="titulo-pagina">Productos</h1>
+        <div className="grid grid-cols-[1.1fr_.85fr_1.15fr] gap-1.5 sm:grid-cols-3 sm:gap-2">
+          <Link href="/vender/vincular" className={`${botonSecundario} flex items-center justify-center px-1 text-center text-xs leading-tight sm:text-sm`}>
+            Vincular códigos
+          </Link>
+          <Link href="/productos/importar" className={`${botonSecundario} flex items-center justify-center px-1 text-center text-xs leading-tight sm:text-sm`}>
+            Importar CSV
+          </Link>
+          <button type="button" onClick={() => setFormulario({})}
+            className={`${botonPrimario} px-1 text-xs leading-tight sm:text-sm`}>
+            Agregar producto
           </button>
         </div>
-      </div>
+      </header>
 
       <AvisoVenta aviso={aviso} className="pointer-events-none fixed inset-x-3 top-16 z-50 mx-auto max-w-md" />
       {formulario && (
@@ -243,144 +242,105 @@ export default function ProductosPage() {
         />
       )}
 
-      <div className="mt-2">
-        <div className="relative">
-          <input
-            ref={inputRef}
-            type="text"
-            className="w-full px-4 py-3 pl-10 rounded-2xl border border-gray-200 bg-white/70 backdrop-blur focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="Buscar producto o código de barras"
-            value={busqueda}
-            onFocus={() => setShowCategorias(true)}
-            onBlur={() => setTimeout(() => setShowCategorias(false), 200)}
-            onChange={e => setBusqueda(e.target.value)}
-          />
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          </div>
-          {busqueda && (
-            <button onClick={() => setBusqueda('')} className="absolute inset-y-0 right-0 pr-3 flex items-center">
-              <svg className="h-5 w-5 text-gray-400 hover:text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          )}
+      <div className="space-y-2">
+        <div className="flex items-center gap-2">
+          <input type="search" aria-label="Buscar producto o código de barras"
+            className={`${campoVenta} min-w-0 flex-1`} placeholder="Nombre o código"
+            value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+          <button type="button" className={`${botonSecundario} shrink-0 px-3 text-sm`} aria-expanded={showCategorias}
+            onClick={() => setShowCategorias(valor => !valor)}>
+            Categorías{categoriasActivas.length > 0 && ` (${categoriasActivas.length})`}
+          </button>
         </div>
         {showCategorias && (
-          <div className="flex flex-wrap gap-2 mt-3">
+          <div className="flex gap-1.5 overflow-x-auto px-0.5 py-1">
             {CATEGORIAS.map(cat => (
               <button
                 key={cat}
-                onMouseDown={() => toggleCategoria(cat)}
-                className={`${categoriasActivas.includes(cat) ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700'} min-h-11 px-3 py-1.5 text-sm rounded-full border border-blue-200`}
+                type="button"
+                onClick={() => toggleCategoria(cat)}
+                aria-pressed={categoriasActivas.includes(cat)}
+                className={`min-h-11 shrink-0 rounded-full border border-blue-200 px-3 text-sm ${categoriasActivas.includes(cat) ? 'bg-blue-700 text-white' : 'bg-white text-blue-800'}`}
               >
                 {cat}
               </button>
             ))}
           </div>
         )}
-        {busqueda && !errorCarga && (
-          <p className="text-sm text-gray-600 mt-2">
-            {productosFiltrados.length === 0 
-              ? 'No se encontraron productos' 
-              : `${productosFiltrados.length} producto${productosFiltrados.length !== 1 ? 's' : ''} encontrado${productosFiltrados.length !== 1 ? 's' : ''}`
-            }
-          </p>
-        )}
       </div>
 
-      <section className="bg-white/70 backdrop-blur rounded-2xl shadow-sm border border-gray-200 p-4">
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="font-semibold">Seleccionados</h2>
-          <span className="text-sm text-gray-600">{seleccionados.length} producto(s)</span>
-        </div>
-        {seleccionados.length === 0 ? (
-          <p className="text-sm text-gray-500">Agrega productos con el botón Carrito para ver el total.</p>
-        ) : (
-          <div className="space-y-2">
+      {seleccionados.length > 0 && (
+        <section className="superficie space-y-3 p-3">
+          <h2 className="font-semibold">Carrito</h2>
+          <ul className="divide-y divide-slate-200">
             {seleccionados.map(i => (
-              <div key={i.idProducto} className="flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2">
-                <div>
-                  <p className="text-sm font-medium">{i.nombre}</p>
-                  <p className="text-xs text-gray-600">${i.precioUnitario} c/u</p>
+              <li key={i.idProducto} className="space-y-2 py-2">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 break-words text-sm font-medium">{i.nombre}</p>
+                  <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums">{cop.format(i.cantidad * i.precioUnitario)}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => actualizarCantidadSel(i.idProducto, -1)} className="px-2 py-1 rounded-lg bg-gray-100">-</button>
-                  <span className="w-6 text-center">{i.cantidad}</span>
-                  <button onClick={() => actualizarCantidadSel(i.idProducto, 1)} className="px-2 py-1 rounded-lg bg-gray-100">+</button>
-                  <button onClick={() => eliminarSeleccion(i.idProducto)} className="px-2 py-1 rounded-lg bg-red-100 text-red-700">Eliminar</button>
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
+                  <span className="whitespace-nowrap text-xs text-slate-600">{cop.format(i.precioUnitario)} c/u</span>
+                  <div className="control-cantidad">
+                    <button type="button" aria-label={`Restar una unidad de ${i.nombre}`} onClick={() => actualizarCantidadSel(i.idProducto, -1)} disabled={i.cantidad <= 1}>−</button>
+                    <span className="min-w-8 text-center text-sm tabular-nums">{i.cantidad}</span>
+                    <button type="button" aria-label={`Sumar una unidad de ${i.nombre}`} onClick={() => actualizarCantidadSel(i.idProducto, 1)}>+</button>
+                  </div>
+                  <button type="button" aria-label={`Quitar ${i.nombre}`} onClick={() => eliminarSeleccion(i.idProducto)} className="min-h-11 rounded-lg px-2 text-sm font-medium text-red-800 hover:bg-red-50">Quitar</button>
                 </div>
-                <div className="text-right w-24">
-                  <span className="text-sm font-semibold">${(i.cantidad * i.precioUnitario).toLocaleString('es-ES')}</span>
-                </div>
-              </div>
+              </li>
             ))}
-            <div className="flex items-center justify-between pt-2 border-t">
-              <span className="font-medium">Total</span>
-              <span className="font-bold">${totalSeleccionados.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-            </div>
-            <div className="mt-3">
-              <button onClick={procesarVentaDesdeSeleccion} disabled={seleccionados.length === 0} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 rounded-xl">
-                Registrar venta y Exportar PDF
-              </button>
-            </div>
+          </ul>
+          <div className="flex justify-between border-t border-slate-200 pt-2 font-semibold">
+            <span>Total</span><span className="tabular-nums">{cop.format(totalSeleccionados)}</span>
           </div>
-        )}
-      </section>
+          <button type="button" onClick={procesarVentaDesdeSeleccion} className={`${botonPrimario} w-full`}>Registrar venta y exportar PDF</button>
+        </section>
+      )}
 
-      <div className="space-y-4">
+      <div className="space-y-2">
         {errorCarga && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 p-3 text-amber-900">
             <p>No se pudieron cargar los productos.</p>
             <button type="button" className="min-h-11 rounded-lg bg-white px-3 font-semibold" onClick={cargarProductos}>Reintentar</button>
           </div>
         )}
-        {productosFiltrados.map(p => (
-          <ProductoItem
-            key={p.id}
-            producto={p}
-            onDelete={eliminarProducto}
-            onEdit={editarProducto}
-            onAddToCart={agregarSeleccion}
-            onFiar={abrirFiar}
-          />
-        ))}
-        {!errorCarga && productos.length === 0 && !busqueda && (
-          <div className="text-center py-8 text-gray-500">
-            <p>No hay productos agregados aún.</p>
-            <p className="text-sm">Agrega tu primer producto usando el formulario de arriba.</p>
+        {productosFiltrados.length > 0 && (
+          <div className="superficie divide-y divide-slate-200">
+            {productosFiltrados.map(p => (
+              <ProductoItem key={p.id} producto={p} onDelete={eliminarProducto}
+                onEdit={editarProducto} onAddToCart={agregarSeleccion} onFiar={abrirFiar} />
+            ))}
           </div>
         )}
+        {!errorCarga && productos.length === 0 && !busqueda && (
+          <p className="estado-vacio">Aún no hay productos en el catálogo.</p>
+        )}
         {!errorCarga && productos.length > 0 && productosFiltrados.length === 0 && (busqueda || categoriasActivas.length > 0) && (
-          <div className="text-center py-8 text-gray-500">
-            <p>No se encontraron productos que coincidan con tu búsqueda.</p>
-            <p className="text-sm">Intenta con otros términos o filtros.</p>
-          </div>
+          <p className="estado-vacio">No hay productos que coincidan con la búsqueda.</p>
         )}
       </div>
 
 
       {fiarProducto && (
-        <div className="fixed inset-0 bg-black/30 flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-lg w-full max-w-md p-4">
-            <h3 className="text-lg font-semibold mb-2">Fiar producto</h3>
-            <p className="text-sm text-gray-600 mb-3">{fiarProducto.nombre} · ${fiarProducto.precio}</p>
+        <DialogoVenta titulo="Fiar producto" onCerrar={() => setFiarProducto(null)}>
+            <p className="mb-3 text-sm text-slate-700">{fiarProducto.nombre} · {cop.format(fiarProducto.precio)}</p>
             <div className="space-y-3">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-sm">Cantidad</span>
-                <button onClick={() => setFiarCantidad(Math.max(1, fiarCantidad - 1))} className="px-2 py-1 rounded bg-gray-100">-</button>
-                <span className="w-8 text-center">{fiarCantidad}</span>
-                <button onClick={() => setFiarCantidad(fiarCantidad + 1)} className="px-2 py-1 rounded bg-gray-100">+</button>
+                <div className="control-cantidad">
+                  <button type="button" aria-label="Restar una unidad" onClick={() => setFiarCantidad(Math.max(1, fiarCantidad - 1))} disabled={fiarCantidad <= 1}>−</button>
+                  <span className="min-w-8 text-center tabular-nums">{fiarCantidad}</span>
+                  <button type="button" aria-label="Sumar una unidad" onClick={() => setFiarCantidad(fiarCantidad + 1)}>+</button>
+                </div>
               </div>
               <div>
                 <label className="text-sm">Abonado</label>
-                <input type="number" min="0" step="0.01" value={fiarAbonado} onChange={e => setFiarAbonado(Number(e.target.value))} className="w-full border rounded-xl px-3 py-2" />
+                <input type="number" inputMode="numeric" min="0" step="1" value={fiarAbonado} onChange={e => setFiarAbonado(Number(e.target.value))} className={campoVenta} aria-label="Abonado" />
               </div>
               <div>
                 <label className="text-sm">Fiador</label>
-                <select value={fiadorSeleccionado} onChange={e => setFiadorSeleccionado(e.target.value)} className="w-full border rounded-xl px-3 py-2">
+                <select value={fiadorSeleccionado} onChange={e => setFiadorSeleccionado(e.target.value)} className={campoVenta} aria-label="Fiador">
                   <option value="">Selecciona fiador</option>
                   {fiadores.map(f => (
                     <option key={f.id} value={f.id}>{f.nombre}</option>
@@ -389,15 +349,11 @@ export default function ProductosPage() {
               </div>
               <div>
                 <label className="text-sm">Crear nuevo fiador (opcional)</label>
-                <input value={nuevoFiadorNombre} onChange={e => setNuevoFiadorNombre(e.target.value)} className="w-full border rounded-xl px-3 py-2" placeholder="Nombre del fiador" />
+                <input value={nuevoFiadorNombre} onChange={e => setNuevoFiadorNombre(e.target.value)} className={campoVenta} placeholder="Nombre del fiador" />
               </div>
             </div>
-            <div className="flex items-center gap-2 mt-4">
-              <button onClick={() => setFiarProducto(null)} className="flex-1 px-3 py-2 rounded-xl bg-gray-100">Cancelar</button>
-              <button onClick={confirmarFiar} className="flex-1 px-3 py-2 rounded-xl bg-blue-600 text-white">Confirmar fiado</button>
-            </div>
-          </div>
-        </div>
+            <button type="button" onClick={confirmarFiar} className={`${botonPrimario} mt-4 w-full`}>Confirmar fiado</button>
+        </DialogoVenta>
       )}
     </div>
   )

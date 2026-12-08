@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { puedeContarCodigo } from '@/lib/scan'
-import { AvisoVenta, type Aviso } from './VentaUI'
+import { AvisoVenta, botonPrimario, botonSecundario, type Aviso } from './VentaUI'
 
 const FORMATOS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128']
 
@@ -226,36 +226,38 @@ export default function Scanner({ modo, onCodigo, onCerrar, pausado = false, pro
 
   return (
     <dialog ref={dialogo} aria-labelledby={titulo} onCancel={evento => { evento.preventDefault(); onCerrar() }}
-      className="fixed inset-0 m-0 h-[100dvh] max-h-none w-full max-w-none overflow-auto bg-slate-950 text-white backdrop:bg-slate-950">
-      <div className="relative isolate flex min-h-full flex-col">
-        <video ref={video} muted playsInline autoPlay className="absolute inset-0 -z-10 size-full object-cover" aria-label="Vista de la cámara" />
-        <header className="flex items-center justify-between gap-3 bg-slate-950/85 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
+      className="fixed inset-0 m-0 h-[100dvh] max-h-none w-full max-w-none overflow-auto bg-slate-50 text-slate-900">
+      <div className="mx-auto flex min-h-full max-w-2xl flex-col gap-3 px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-[max(.75rem,env(safe-area-inset-top))] sm:px-5">
+        <header className="superficie flex items-center justify-between gap-3 p-3">
           <div>
             <h2 id={titulo} className="text-lg font-semibold">{modo === 'uno' ? 'Escanear uno' : 'Escanear varios'}</h2>
-            {producto && <p className="text-sm text-slate-200">{producto}</p>}
+            {producto && <p className="text-sm text-slate-600">{producto}</p>}
           </div>
-          <button type="button" onClick={onCerrar} className="min-h-11 rounded-xl bg-white px-4 font-semibold text-slate-950">
+          <button type="button" onClick={onCerrar} className={botonPrimario}>
             {modo === 'varios' ? 'Listo' : 'Cerrar cámara'}
           </button>
         </header>
-        <div className="grid min-h-44 flex-1 place-items-center px-5 py-8">
-          {estado === 'activa' && (
-            <div className="w-full max-w-md rounded-xl border-2 border-white/90 bg-black/5 py-14 text-center shadow-[0_0_0_100vmax_#02061738]">
-              <span className="mx-4 rounded-full bg-slate-950/85 px-3 py-1 text-sm">Centra el código aquí</span>
-            </div>
-          )}
-          {estado === 'cargando' && <p role="status">Abriendo la cámara…</p>}
-          {(estado === 'oculta' || estado === 'error') && (
-            <div className="max-w-sm space-y-4 rounded-xl bg-slate-950/90 p-4 text-center">
-              <p role={estado === 'error' ? 'alert' : 'status'}>{estado === 'error' ? error : 'Cámara apagada al salir de la pestaña.'}</p>
-              <button type="button" onClick={reactivar} className="min-h-11 rounded-xl bg-white px-4 font-semibold text-slate-950">
-                {estado === 'oculta' ? 'Reactivar cámara' : 'Reintentar cámara'}
-              </button>
-            </div>
-          )}
+        <div className="relative isolate flex flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-blue-50">
+          <video ref={video} muted playsInline autoPlay className={`absolute inset-0 -z-10 size-full object-cover ${estado === 'activa' ? '' : 'opacity-0'}`} aria-label="Vista de la cámara" />
+          <div className="relative grid min-h-52 flex-1 place-items-center px-5 py-8">
+            {estado === 'activa' && (
+              <div className="w-full max-w-md rounded-xl border-2 border-white/90 bg-black/5 py-14 text-center shadow-[0_0_0_100vmax_#02061738]">
+                <span className="mx-4 rounded-lg bg-white px-3 py-1 text-sm font-medium text-slate-900">Centra el código aquí</span>
+              </div>
+            )}
+            {estado === 'cargando' && <p role="status" className="superficie px-4 py-2">Abriendo la cámara…</p>}
+            {(estado === 'oculta' || estado === 'error') && (
+              <div className="superficie max-w-sm space-y-4 p-4 text-center">
+                <p role={estado === 'error' ? 'alert' : 'status'}>{estado === 'error' ? error : 'Cámara apagada al salir de la pestaña.'}</p>
+                <button type="button" onClick={reactivar} className={botonSecundario}>
+                  {estado === 'oculta' ? 'Reactivar cámara' : 'Reintentar cámara'}
+                </button>
+              </div>
+            )}
+            <AvisoVenta aviso={aviso ?? null} className="pointer-events-none absolute inset-x-2 bottom-2 z-10" />
+          </div>
+          {children && <footer className="superficie relative m-2 p-3">{children}</footer>}
         </div>
-        <AvisoVenta aviso={aviso ?? null} className="relative mx-auto w-full max-w-lg px-4 pb-2" />
-        {children && <footer className="relative bg-slate-950/90 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">{children}</footer>}
       </div>
     </dialog>
   )

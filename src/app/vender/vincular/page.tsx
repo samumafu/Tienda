@@ -73,15 +73,15 @@ export default function VincularCodigosPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 font-sans text-slate-900">
+    <div className="pagina-app">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href="/productos" className="inline-flex min-h-11 items-center rounded-xl px-2 font-semibold text-blue-800 hover:bg-blue-50">‹ Volver a Productos</Link>
         <Link href="/productos/importar" className="inline-flex min-h-11 items-center rounded-xl px-2 font-semibold text-blue-800 hover:bg-blue-50">Importar CSV</Link>
       </div>
-      <h1 className="text-3xl font-semibold tracking-tight">Vincular códigos</h1>
-      <div className="space-y-2 rounded-2xl bg-[#102338] p-4 text-white">
+      <h1 className="titulo-pagina">Vincular códigos</h1>
+      <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50 p-4 text-blue-950">
         <p className="text-lg font-semibold">{vinculados} de {total} vinculados</p>
-        <progress className="h-2 w-full overflow-hidden rounded-full accent-blue-400" max={total || 1} value={vinculados} aria-label="Progreso de vinculación" />
+        <progress className="h-2 w-full overflow-hidden rounded-full accent-blue-700" max={total || 1} value={vinculados} aria-label="Progreso de vinculación" />
       </div>
       <input type="search" className={campoVenta} placeholder="Buscar producto sin código" aria-label="Buscar producto sin código"
         value={busqueda} onChange={evento => setBusqueda(evento.target.value)} />
@@ -97,7 +97,7 @@ export default function VincularCodigosPage() {
         </section>
       )}
       {!cargando && !fallo && (encontrados.length ? (
-        <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <ul className="superficie divide-y divide-slate-200 overflow-hidden">
           {encontrados.map(producto => (
             <li key={producto.id}>
               <button type="button" disabled={guardando} className="flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-blue-50 disabled:opacity-50"
@@ -108,7 +108,7 @@ export default function VincularCodigosPage() {
             </li>
           ))}
         </ul>
-      ) : <p className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-slate-600">
+      ) : <p className="estado-vacio">
         {sinCodigo.length ? 'No hay coincidencias.' : 'Todos los productos tienen código.'}
       </p>)}
       {!camara && <AvisoVenta aviso={aviso} className="pointer-events-none fixed inset-x-3 top-16 z-50 mx-auto max-w-md" />}

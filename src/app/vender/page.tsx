@@ -7,6 +7,7 @@ import FiadorVenta from '@/components/FiadorVenta'
 import Scanner, { activarSonidoEscaner, type ModoScanner } from '@/components/Scanner'
 import { AvisoVenta, botonPrimario, botonSecundario, campoVenta, cop, DialogoVenta, EstadoCatalogo, useAvisoVenta, useCatalogoVenta } from '@/components/VentaUI'
 import { exportarFiadoPDF, exportarVentaPDF } from '@/lib/pdf'
+import { entradaEntera } from '@/lib/entrada-entera'
 import { fuzzyIncludes } from '@/lib/search'
 import type { Fiado, Fiador, ItemVenta, Producto, Venta } from '@/lib/types'
 
@@ -35,31 +36,31 @@ function FilaCarrito({ item, stock, ocupado, cambiar, quitar }: {
   const [borrador, setBorrador] = useState<string | null>(null)
 
   return (
-    <li className="space-y-2 bg-white px-3 py-3 sm:px-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <span className="font-semibold text-slate-950">{item.nombre}</span>
-        <span className="shrink-0 text-sm tabular-nums text-slate-600">{cop.format(item.precioUnitario)} c/u</span>
+    <li className="space-y-2 px-3 py-3 sm:px-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="min-w-0 break-words font-semibold">{item.nombre}</span>
+        <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums">{cop.format(item.precioUnitario * item.cantidad)}</span>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-xl border border-slate-300">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <span className="whitespace-nowrap text-xs text-slate-600">{cop.format(item.precioUnitario)} c/u</span>
+        <div className="control-cantidad">
           <button type="button" aria-label={`Restar una unidad de ${item.nombre}`} disabled={ocupado || item.cantidad <= 1}
-            className="min-h-11 min-w-11 rounded-l-xl text-xl font-semibold hover:bg-slate-100 disabled:opacity-40"
             onClick={() => cambiar(item.cantidad - 1)}>−</button>
           <input type="text" inputMode="numeric" aria-label={`Cantidad de ${item.nombre}`}
             value={borrador ?? String(item.cantidad)} disabled={ocupado}
-            className="min-h-11 w-15 border-x border-slate-300 text-center text-base font-semibold tabular-nums outline-offset-2"
+            className="min-h-11 w-11 border-x border-slate-200 bg-white text-center text-base font-semibold tabular-nums outline-offset-2"
             onFocus={evento => evento.target.select()}
             onBlur={() => setBorrador(null)}
             onKeyDown={evento => { if (evento.key === 'Enter') evento.currentTarget.blur() }}
             onChange={evento => {
-              const valor = evento.target.value.replace(/[^0-9]/g, '')
+              const valor = entradaEntera(evento.target.value)
+              if (valor === null) return
               setBorrador(valor)
               const cantidad = Number(valor)
               if (Number.isSafeInteger(cantidad) && cantidad > 0) cambiar(cantidad)
             }}
           />
           <button type="button" aria-label={`Sumar una unidad de ${item.nombre}`} disabled={ocupado}
-            className="min-h-11 min-w-11 rounded-r-xl text-xl font-semibold hover:bg-slate-100 disabled:opacity-40"
             onClick={() => cambiar(item.cantidad + 1)}>+</button>
         </div>
         <button type="button" aria-label={`Quitar ${item.nombre}`} disabled={ocupado} className="min-h-11 rounded-lg px-3 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-40" onClick={quitar}>Quitar</button>
@@ -223,8 +224,19 @@ export default function VenderPage() {
   const avisoOperativo = aviso?.accion ? null : aviso
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-[calc(11rem+env(safe-area-inset-bottom))] font-sans text-slate-900">
-      <h1 className="text-3xl font-semibold tracking-tight">Vender</h1>
+    <div className="pagina-app pb-[calc(7rem+env(safe-area-inset-bottom))]">
+      <header className="flex items-center justify-between gap-2">
+        <h1 className="titulo-pagina">Vender</h1>
+        <details className="relative">
+          <summary className={`${botonSecundario} flex cursor-pointer list-none items-center text-sm`}>Recibos</summary>
+          <label className="superficie absolute right-0 z-20 mt-1 flex min-h-11 w-64 max-w-[calc(100vw-1.5rem)] cursor-pointer items-center gap-2 p-3 text-sm font-medium shadow-md">
+            <input type="checkbox" role="switch" className="peer sr-only" checked={reciboAutomatico} disabled={ocupado}
+              onChange={evento => cambiarReciboAutomatico(evento.target.checked)} />
+            <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-slate-500 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:content-[''] peer-checked:bg-blue-700 peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-700" />
+            Descargar recibo siempre
+          </label>
+        </details>
+      </header>
 
       <div className="space-y-2">
         <input type="search" className={campoVenta} placeholder="Buscar por nombre o código" aria-label="Buscar por nombre o código"
@@ -233,13 +245,13 @@ export default function VenderPage() {
         {consultandoCodigo && !modo && <p role="status" className="text-sm text-slate-600">Buscando código…</p>}
         {consulta && !fallo && !cargando && (
           resultados.length ? (
-            <ul className="max-h-60 divide-y divide-slate-200 overflow-y-auto rounded-xl border border-slate-200 bg-white">
+            <ul className="superficie max-h-60 divide-y divide-slate-200 overflow-y-auto">
               {resultados.map(producto => (
                 <li key={producto.id}>
                   <button type="button" className="flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-blue-50 disabled:opacity-40"
                     disabled={ocupado} onClick={() => { agregar(producto); setBusqueda('') }}>
-                    <span className="font-medium">{producto.nombre}</span>
-                    <span className="shrink-0 tabular-nums">{cop.format(producto.precio)}</span>
+                    <span className="min-w-0 break-words font-medium">{producto.nombre}</span>
+                    <span className="shrink-0 whitespace-nowrap text-sm tabular-nums">{cop.format(producto.precio)}</span>
                   </button>
                 </li>
               ))}
@@ -248,9 +260,9 @@ export default function VenderPage() {
         )}
       </div>
 
-      <section aria-label="Escanear productos" className="grid grid-cols-2 gap-2 rounded-2xl bg-[#102338] p-3 sm:p-4">
-        <button type="button" className="min-h-12 rounded-xl bg-white px-2 py-2 font-semibold text-slate-950 hover:bg-blue-50 disabled:opacity-40" disabled={scannerBloqueado} onClick={() => abrirScanner('uno')}>Escanear uno</button>
-        <button type="button" className="min-h-12 rounded-xl border border-blue-300/70 bg-blue-700 px-2 py-2 font-semibold text-white hover:bg-blue-800 disabled:opacity-40" disabled={scannerBloqueado} onClick={() => abrirScanner('varios')}>Escanear varios</button>
+      <section aria-label="Escanear productos" className="grid grid-cols-2 gap-2">
+        <button type="button" className="min-h-12 rounded-xl border border-blue-200 bg-blue-50 px-2 font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-40" disabled={scannerBloqueado} onClick={() => abrirScanner('uno')}>Escanear uno</button>
+        <button type="button" className={`${botonSecundario} min-h-12 px-2`} disabled={scannerBloqueado} onClick={() => abrirScanner('varios')}>Escanear varios</button>
       </section>
 
       <section aria-labelledby="titulo-carrito" className="space-y-2">
@@ -259,9 +271,9 @@ export default function VenderPage() {
           <span className="text-sm text-slate-600">{unidades} {unidades === 1 ? 'unidad' : 'unidades'}</span>
         </div>
         {carrito.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-slate-600">Escanea o busca un producto para empezar.</p>
+          <p className="estado-vacio">Escanea o busca un producto para empezar.</p>
         ) : (
-          <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200">
+          <ul className="superficie divide-y divide-slate-200">
             {carrito.map(item => (
               <FilaCarrito key={item.idProducto} item={item} stock={catalogo.get(item.idProducto)?.stock ?? (!cargando && !fallo ? 0 : undefined)}
                 ocupado={ocupado} cambiar={cantidad => cambiarCantidad(item.idProducto, cantidad)}
@@ -271,26 +283,18 @@ export default function VenderPage() {
         )}
       </section>
 
-      <section aria-label="Total y pago" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_#17255412]">
-        <div className="mx-auto max-w-2xl space-y-2">
+      <section aria-label="Total y pago" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto max-w-3xl space-y-2">
           <div className="flex items-baseline justify-between gap-2"><span className="font-semibold">Total</span><strong className="text-2xl tabular-nums">{cop.format(total)}</strong></div>
           <div className="grid grid-cols-[2fr_1fr] gap-2">
             <button type="button" className={botonPrimario} disabled={ocupado || !carrito.length} onClick={() => void registrar(null)}>{ocupado && !fiar ? 'Guardando…' : 'Cobrar'}</button>
             <button type="button" className={botonSecundario} disabled={ocupado || !carrito.length} onClick={() => setFiar(true)}>Fiar</button>
           </div>
-          <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
-            <input type="checkbox" role="switch" className="peer sr-only" checked={reciboAutomatico} disabled={ocupado}
-              onChange={evento => cambiarReciboAutomatico(evento.target.checked)} />
-            <span aria-hidden="true" className="relative h-6 w-11 rounded-full bg-slate-500 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:content-[''] peer-checked:bg-blue-700 peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-700" />
-            Descargar recibo siempre
-          </label>
         </div>
       </section>
 
       {!modo && !fiar && !advertencia && (
-        <AvisoVenta aviso={aviso} onCerrar={cerrarAviso} className={`fixed inset-x-3 z-50 mx-auto max-w-md ${aviso?.accion
-          ? 'bottom-[calc(10rem+env(safe-area-inset-bottom))]'
-          : 'pointer-events-none top-16'}`} />
+        <AvisoVenta aviso={aviso} onCerrar={cerrarAviso} className={`fixed inset-x-3 bottom-[calc(7rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md ${aviso?.accion ? '' : 'pointer-events-none'}`} />
       )}
 
       {modo && (
@@ -298,7 +302,7 @@ export default function VenderPage() {
           {modo === 'varios' && (
             <div className="mx-auto max-w-lg space-y-1">
               <div className="flex justify-between gap-2 font-semibold"><span>{unidades} {unidades === 1 ? 'unidad' : 'unidades'}</span><span>{cop.format(total)}</span></div>
-              <ul aria-label="Resumen del carrito" className="max-h-[19dvh] space-y-1 overflow-y-auto text-sm text-slate-200">
+              <ul aria-label="Resumen del carrito" className="max-h-[19dvh] space-y-1 overflow-y-auto text-sm text-slate-700">
                 {carrito.map(item => <li key={item.idProducto} className="flex justify-between gap-2"><span>{item.nombre}</span><span>×{item.cantidad}</span></li>)}
               </ul>
               {consultandoCodigo && <p role="status" className="text-sm">Buscando código…</p>}
