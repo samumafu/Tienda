@@ -73,16 +73,16 @@ export default function ProductoItem({ producto, onDelete, onEdit }: {
           </div>
         </details>
       </div>
-      <div className="col-start-1 row-start-2 my-2 flex min-w-0 items-center gap-2 whitespace-nowrap text-sm">
-        {producto.categoria && (
-          <span className="text-slate-600">{producto.categoria}</span>
-        )}
-        {producto.presentacion && (
-          <span className={`text-slate-600 ${producto.categoria ? 'border-l border-slate-200 pl-2' : ''}`}>
-            {producto.presentacion}
-          </span>
-        )}
-        <span className={`shrink-0 rounded-full border px-1.5 py-0.5 font-medium tabular-nums ${colorStock}`}
+      <div className="col-start-1 row-start-2 my-2 flex min-w-0 items-center justify-between gap-2 text-sm">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-slate-600 [overflow-wrap:anywhere]">
+          {producto.categoria && <span>{producto.categoria}</span>}
+          {producto.presentacion && (
+            <span className={producto.categoria ? 'border-l border-slate-200 pl-2' : undefined}>
+              {producto.presentacion}
+            </span>
+          )}
+        </div>
+        <span className={`shrink-0 rounded-full border px-1.5 py-0.5 font-medium whitespace-nowrap tabular-nums ${colorStock}`}
           aria-label={producto.stock > 0 && producto.stock <= 5 ? `Stock bajo: ${producto.stock}` : undefined}>
           {producto.stock === 0 ? 'Sin stock' : `Stock: ${producto.stock}`}
         </span>
