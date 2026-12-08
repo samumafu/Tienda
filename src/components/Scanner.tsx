@@ -156,9 +156,17 @@ export default function Scanner({ modo, onCodigo, onCerrar, pausado = false, pro
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('Este navegador no tiene acceso a una cámara.')
         const lector = await crearLector()
         if (!activo) return
-        const camara = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment' } })
+        const camara = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+        })
         if (!activo) { camara.getTracks().forEach(pista => pista.stop()); return }
         stream = camara
+        try {
+          const enfoqueContinuo: MediaTrackConstraintSet & { focusMode: 'continuous' } = { focusMode: 'continuous' }
+          await camara.getVideoTracks()[0]?.applyConstraints({ advanced: [enfoqueContinuo] })
+        } catch { /* Algunas cámaras no admiten el enfoque continuo. */ }
+        if (!activo) return
         visor.srcObject = camara
         await visor.play()
         if (!activo) return

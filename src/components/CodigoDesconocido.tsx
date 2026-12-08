@@ -26,6 +26,7 @@ export default function CodigoDesconocido({ codigo, productos, onGuardar, onCerr
   onCerrar: () => void
 }) {
   const [opcion, setOpcion] = useState<'existente' | 'nuevo' | null>(null)
+  const [reemplazo, setReemplazo] = useState<Producto | null>(null)
   const [busqueda, setBusqueda] = useState('')
   const [nombre, setNombre] = useState('')
   const [categoria, setCategoria] = useState<Categoria>('Otros')
@@ -111,9 +112,47 @@ export default function CodigoDesconocido({ codigo, productos, onGuardar, onCerr
     }))
   }
 
+  function elegirProducto(producto: Producto) {
+    if (producto.codigo) {
+      setError('')
+      setReemplazo(producto)
+      return
+    }
+    void guardar(() => apiVincularCodigo(producto, codigo))
+  }
+
+  function cancelarReemplazo() {
+    if (enviando.current) return
+    setError('')
+    setReemplazo(null)
+  }
+
   const coincidencias = productos
     .filter(p => fuzzyIncludes(busqueda, p.nombre) || (p.codigo && fuzzyIncludes(busqueda, p.codigo)))
     .sort((a, b) => Number(Boolean(a.codigo)) - Number(Boolean(b.codigo)) || a.nombre.localeCompare(b.nombre, 'es'))
+
+  if (reemplazo) {
+    return (
+      <DialogoVenta key="reemplazo" titulo="Reemplazar código" onCerrar={cancelarReemplazo}>
+        <div className="space-y-4">
+          <p className="font-semibold">{reemplazo.nombre}</p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl bg-slate-100 p-3 text-sm">
+            <dt>Código actual</dt>
+            <dd className="break-all font-mono">{reemplazo.codigo}</dd>
+            <dt>Código nuevo</dt>
+            <dd className="break-all font-mono">{codigo}</dd>
+          </dl>
+          {error && <p role="alert" className="rounded-lg bg-amber-100 p-3 text-amber-950">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" className={botonSecundario} disabled={guardando} onClick={cancelarReemplazo}>Cancelar</button>
+            <button type="button" className={botonPrimario} disabled={guardando} onClick={() => void guardar(() => apiVincularCodigo(reemplazo, codigo))}>
+              {guardando ? 'Reemplazando…' : 'Confirmar reemplazo'}
+            </button>
+          </div>
+        </div>
+      </DialogoVenta>
+    )
+  }
 
   return (
     <DialogoVenta titulo="Código sin registrar" onCerrar={() => { if (!enviando.current) onCerrar() }}>
@@ -135,7 +174,7 @@ export default function CodigoDesconocido({ codigo, productos, onGuardar, onCerr
                 {coincidencias.map(producto => (
                   <li key={producto.id}>
                     <button type="button" disabled={guardando} className="flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-blue-50 disabled:opacity-50"
-                      onClick={() => void guardar(() => apiVincularCodigo(producto, codigo))}>
+                      onClick={() => elegirProducto(producto)}>
                       <span className="font-medium">{producto.nombre}</span>
                       <span className="text-xs text-slate-600">{producto.codigo ? `Reemplaza ${producto.codigo}` : 'Sin código'}</span>
                     </button>

@@ -37,29 +37,41 @@ export function DialogoVenta({ titulo, onCerrar, children }: {
   )
 }
 
-export type Aviso = { texto: string; error: boolean }
+type AccionAviso = { etiqueta: string; ejecutar: () => void }
+export type Aviso = { texto: string; error: boolean; accion?: AccionAviso }
 
 export function useAvisoVenta() {
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(temporizador.current), [])
 
-  function avisar(texto: string, error = false) {
+  function cerrarAviso() {
     clearTimeout(temporizador.current)
-    setAviso({ texto, error })
-    temporizador.current = setTimeout(() => setAviso(null), error ? 5500 : 2400)
+    setAviso(null)
   }
 
-  return { aviso, avisar }
+  function avisar(texto: string, error = false, accion?: AccionAviso) {
+    clearTimeout(temporizador.current)
+    setAviso({ texto, error, accion })
+    if (!accion) temporizador.current = setTimeout(() => setAviso(null), error ? 5500 : 2400)
+  }
+
+  return { aviso, avisar, cerrarAviso }
 }
 
-export function AvisoVenta({ aviso, className = '' }: { aviso: Aviso | null; className?: string }) {
+export function AvisoVenta({ aviso, className = '', onCerrar }: { aviso: Aviso | null; className?: string; onCerrar?: () => void }) {
   return (
     <div className={className} aria-live="polite" aria-atomic="true">
       {aviso && (
-        <p role={aviso.error ? 'alert' : undefined} className={`rounded-xl px-4 py-3 font-medium shadow-lg ${aviso.error ? 'bg-amber-100 text-amber-950' : 'bg-emerald-100 text-emerald-950'}`}>
-          {aviso.texto}
-        </p>
+        <div className={`rounded-xl px-4 py-3 font-medium shadow-lg ${aviso.error ? 'bg-amber-100 text-amber-950' : 'bg-emerald-100 text-emerald-950'}`}>
+          <p role={aviso.error ? 'alert' : undefined}>{aviso.texto}</p>
+          {aviso.accion && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" className={botonPrimario} onClick={aviso.accion.ejecutar}>{aviso.accion.etiqueta}</button>
+              {onCerrar && <button type="button" className={botonSecundario} onClick={onCerrar}>Cerrar aviso</button>}
+            </div>
+          )}
+        </div>
       )}
     </div>
   )

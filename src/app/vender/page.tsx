@@ -12,6 +12,7 @@ import { fuzzyIncludes } from '@/lib/search'
 import type { Fiado, Fiador, ItemVenta, Producto, Venta } from '@/lib/types'
 
 const CARRITO_LOCAL = 'tienda:carrito-venta'
+const RECIBO_AUTOMATICO = 'tienda:recibo-automatico'
 
 function leerCarrito(): ItemVenta[] {
   try {
@@ -76,7 +77,7 @@ type Intento = { clave: string; id: string; fecha: string }
 
 export default function VenderPage() {
   const { productos, setProductos, cargar, cargando, fallo } = useCatalogoVenta()
-  const { aviso, avisar } = useAvisoVenta()
+  const { aviso, avisar, cerrarAviso } = useAvisoVenta()
   const [carrito, setCarrito] = useState<ItemVenta[]>([])
   const [carritoCargado, setCarritoCargado] = useState(false)
   const [busqueda, setBusqueda] = useState('')
@@ -86,6 +87,7 @@ export default function VenderPage() {
   const [fiar, setFiar] = useState(false)
   const [advertencia, setAdvertencia] = useState<Advertencia | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const [reciboAutomatico, setReciboAutomatico] = useState(false)
   const operando = useRef(false)
   const intento = useRef<Intento | null>(null)
   const historial = useRef(new Map<string, number>())
@@ -93,6 +95,7 @@ export default function VenderPage() {
   useEffect(() => {
     setCarrito(leerCarrito())
     setCarritoCargado(true)
+    try { setReciboAutomatico(localStorage.getItem(RECIBO_AUTOMATICO) === 'true') } catch {}
   }, [])
 
   useEffect(() => {
@@ -119,6 +122,11 @@ export default function VenderPage() {
   function cambiarCantidad(id: string, cantidad: number) {
     if (!Number.isSafeInteger(cantidad) || cantidad < 1) return
     setCarrito(lista => lista.map(item => item.idProducto === id ? { ...item, cantidad } : item))
+  }
+
+  function cambiarReciboAutomatico(activado: boolean) {
+    setReciboAutomatico(activado)
+    try { localStorage.setItem(RECIBO_AUTOMATICO, String(activado)) } catch {}
   }
 
   function abrirScanner(tipo: ModoScanner) {
@@ -181,7 +189,6 @@ export default function VenderPage() {
           valorUnitario: item.precioUnitario, fecha, abonado: 0
         }))
       }
-      const operacion = fiado ? 'fiado' : 'venta'
       const res = await fetch(fiado ? '/api/fiados' : '/api/ventas', {
         method: 'POST', body: JSON.stringify(fiado ?? venta)
       })
@@ -191,13 +198,19 @@ export default function VenderPage() {
       setCarrito([])
       setFiar(false)
       setAdvertencia(null)
-      try {
-        if (fiado) exportarFiadoPDF(fiado)
-        else exportarVentaPDF(venta)
-        avisar(fiado ? 'Fiado registrado.' : 'Venta registrada.')
-      } catch {
-        avisar(`Se guardó la operación de ${operacion}. No se pudo descargar el PDF.`, true)
+      const mensaje = fiado ? 'Fiado registrado.' : 'Venta registrada.'
+      const accion = { etiqueta: 'Descargar recibo', ejecutar: descargar }
+      function descargar() {
+        try {
+          if (fiado) exportarFiadoPDF(fiado)
+          else exportarVentaPDF(venta)
+          avisar(mensaje, false, accion)
+        } catch {
+          avisar(`${mensaje} No se pudo descargar el recibo.`, true, accion)
+        }
       }
+      if (reciboAutomatico) descargar()
+      else avisar(mensaje, false, accion)
       void cargar()
     } catch {
       avisar(fiador ? 'No se pudo registrar el fiado. Inténtalo de nuevo.' : 'No se pudo registrar la venta. Inténtalo de nuevo.', true)
@@ -208,9 +221,10 @@ export default function VenderPage() {
   }
 
   const scannerBloqueado = cargando || fallo || ocupado || consultandoCodigo
+  const avisoOperativo = aviso?.accion ? null : aviso
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-[calc(9rem+env(safe-area-inset-bottom))] font-sans text-slate-900">
+    <div className="mx-auto max-w-2xl space-y-4 pb-[calc(11rem+env(safe-area-inset-bottom))] font-sans text-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-3xl font-semibold tracking-tight">Vender</h1>
         <Link href="/vender/vincular" className="inline-flex min-h-11 items-center rounded-xl px-3 font-semibold text-blue-800 hover:bg-blue-50">Vincular códigos</Link>
@@ -268,13 +282,23 @@ export default function VenderPage() {
             <button type="button" className={botonPrimario} disabled={ocupado || !carrito.length} onClick={() => void registrar(null)}>{ocupado && !fiar ? 'Guardando…' : 'Cobrar'}</button>
             <button type="button" className={botonSecundario} disabled={ocupado || !carrito.length} onClick={() => setFiar(true)}>Fiar</button>
           </div>
+          <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
+            <input type="checkbox" role="switch" className="peer sr-only" checked={reciboAutomatico} disabled={ocupado}
+              onChange={evento => cambiarReciboAutomatico(evento.target.checked)} />
+            <span aria-hidden="true" className="relative h-6 w-11 rounded-full bg-slate-500 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:content-[''] peer-checked:bg-blue-700 peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-700" />
+            Descargar recibo siempre
+          </label>
         </div>
       </section>
 
-      {!modo && !fiar && !advertencia && <AvisoVenta aviso={aviso} className="pointer-events-none fixed inset-x-3 top-16 z-50 mx-auto max-w-md" />}
+      {!modo && !fiar && !advertencia && (
+        <AvisoVenta aviso={aviso} onCerrar={cerrarAviso} className={`fixed inset-x-3 z-50 mx-auto max-w-md ${aviso?.accion
+          ? 'bottom-[calc(10rem+env(safe-area-inset-bottom))]'
+          : 'pointer-events-none top-16'}`} />
+      )}
 
       {modo && (
-        <Scanner modo={modo} historial={historial.current} pausado={consultandoCodigo || Boolean(codigoNuevo)} onCodigo={leerCodigo} aviso={aviso} onCerrar={() => setModo(null)}>
+        <Scanner modo={modo} historial={historial.current} pausado={consultandoCodigo || Boolean(codigoNuevo)} onCodigo={leerCodigo} aviso={avisoOperativo} onCerrar={() => setModo(null)}>
           {modo === 'varios' && (
             <div className="mx-auto max-w-lg space-y-1">
               <div className="flex justify-between gap-2 font-semibold"><span>{unidades} {unidades === 1 ? 'unidad' : 'unidades'}</span><span>{cop.format(total)}</span></div>
@@ -287,13 +311,13 @@ export default function VenderPage() {
         </Scanner>
       )}
       {codigoNuevo && <CodigoDesconocido codigo={codigoNuevo} productos={productos} onCerrar={() => setCodigoNuevo(null)} onGuardar={productoGuardado} />}
-      {fiar && <FiadorVenta total={total} ocupado={ocupado} aviso={aviso} onCerrar={() => setFiar(false)} onConfirmar={fiador => registrar(fiador)} />}
+      {fiar && <FiadorVenta total={total} ocupado={ocupado} aviso={avisoOperativo} onCerrar={() => setFiar(false)} onConfirmar={fiador => registrar(fiador)} />}
       {advertencia && (
         <DialogoVenta titulo="Stock insuficiente" onCerrar={() => { if (!ocupado) setAdvertencia(null) }}>
           <div className="space-y-4">
             <ul className="list-inside list-disc rounded-xl bg-amber-100 p-3 text-amber-950">{advertencia.productos.map((nombre, i) => <li key={i}>{nombre}</li>)}</ul>
             <p>La cantidad supera las existencias. ¿Quieres registrar la operación de todos modos?</p>
-            <AvisoVenta aviso={aviso?.error ? aviso : null} />
+            <AvisoVenta aviso={avisoOperativo?.error ? avisoOperativo : null} />
             <button type="button" className={`${botonPrimario} w-full`} disabled={ocupado} onClick={() => void registrar(advertencia.fiador, true)}>
               {advertencia.fiador ? 'Fiar de todos modos' : 'Cobrar de todos modos'}
             </button>
